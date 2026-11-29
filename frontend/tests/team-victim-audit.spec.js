@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 for (const mode of ["elimination", "withdrawal", "mixed"]) {
   test(`teammate victims stay impossible through ${mode} transfers`, async ({ request, browser }) => {
@@ -15,13 +16,8 @@ for (const mode of ["elimination", "withdrawal", "mixed"]) {
     };
     let context;
     try {
-      const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["A1", "A2", "B1", "B2", "C1", "C2"] } })).json();
-      const players = [];
-      for (const p of roster.players) {
-        const response = await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" } });
-        expect(response.ok()).toBe(true);
-        players.push(await response.json());
-      }
+      const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["A1", "A2", "B1", "B2", "C1", "C2"]) };
+      const players = roster.players.map(player => player.admission);
       expect((await request.post(`${base}/missions`, { headers, data: { texts: ["Audit mission"] } })).ok()).toBe(true);
       expect((await request.patch(`${base}/settings`, { headers, data: { mode: "team" } })).ok()).toBe(true);
       const teams = [0, 1, 2].map(i => ({ name: `Team ${i}`, playerIds: roster.players.slice(i * 2, i * 2 + 2).map(p => p.id) }));
@@ -88,13 +84,8 @@ for (const path of ["elimination", "withdrawal"]) {
     const headers = auth(owner);
     const get = async a => (await request.get(base, { headers: auth(a) })).json();
     try {
-      const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob"] } })).json();
-      const players = [];
-      for (const p of roster.players) {
-        const response = await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" } });
-        expect(response.ok()).toBe(true);
-        players.push(await response.json());
-      }
+      const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob"]) };
+      const players = roster.players.map(player => player.admission);
       const [aliceAccess, bobAccess] = players;
       expect((await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands"] } })).ok()).toBe(true);
       expect((await request.patch(`${base}/settings`, { headers, data: { mode: "team" } })).ok()).toBe(true);

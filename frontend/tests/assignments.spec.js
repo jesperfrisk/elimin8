@@ -1,22 +1,20 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("start assigns private missions in complete rounds before reuse", async ({ page, request }, testInfo) => {
   const owner = await (await request.post("/api/games", { data: { name: `Mission assignment ${Date.now()}` } })).json();
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  const roster = await (await request.post(`${base}/players`, { headers, data: {
-    names: ["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank", "Grace", "Unjoined"],
-  } })).json();
-  await page.goto("/#/player");
-  await page.getByLabel("Game invitation code").fill(owner.game.invitationCode);
-  await page.getByLabel("Your private player code").fill(roster.players[0].code);
-  await page.getByRole("button", { name: "Enter game" }).click();
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank", "Grace"]);
+  // Temporary historical fixture: #95 must replace the unjoined-invitee case,
+  // not silently register this player through self-join.
+  await createLegacyUnjoinedInvitee(request, base, headers, "Unjoined");
+  await page.addInitScript(admission => sessionStorage.setItem("elimin8.access.v1", JSON.stringify([admission])), joined[0].admission);
+  await page.goto(`/#/player/${owner.game.id}`);
   await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your mission", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Your victim", exact: true })).toHaveCount(0);
-  const bob = await (await request.post("/api/access", { data: {
-    invitationCode: owner.game.invitationCode, code: roster.players[1].code, role: "player",
-  } })).json();
+  const bob = joined[1].admission;
   const noMissions = await request.post(`${base}/start`, { headers });
   expect(noMissions.status()).toBe(409);
   expect((await noMissions.json()).error).toContain("enable at least one mission");
@@ -24,14 +22,7 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
     texts: ["Get a high-five.", "Say pineapple.", "Take a selfie.", "Disabled task"],
   } })).json();
   await request.patch(`${base}/missions/${missions.missions[3].id}`, { headers, data: { enabled: false } });
-  const admissions = [bob];
-  for (const player of roster.players.slice(2, 7)) {
-    const login = await request.post("/api/access", { data: {
-      invitationCode: owner.game.invitationCode, code: player.code, role: "player",
-    } });
-    expect(login.status()).toBe(200);
-    admissions.push(await login.json());
-  }
+  const admissions = [bob, ...joined.slice(2).map(player => player.admission)];
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "The game is on." })).toBeVisible();
   const game = await (await request.get(base, { headers })).json();
@@ -84,3 +75,12 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   await expect(page.getByRole("heading", { name: "This game has ended." })).toBeVisible();
   await expect(mission.getByText(own, { exact: true })).toBeVisible();
 });
+
+// Legacy-only coverage retained until organizer pre-add retirement (#95).
+async function createLegacyUnjoinedInvitee(request, base, headers, name) {
+  const response = await request.post(`${base}/players`, { headers, data: { names: [name] } });
+  expect(response.ok(), "create the intentionally unjoined legacy invitee").toBe(true);
+  const roster = await response.json();
+  expect(roster.players).toHaveLength(1);
+  return roster.players[0];
+}

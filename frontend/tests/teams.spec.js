@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("organizer sets up teams, start explains blockers, player sees only their own team", async ({ page, browser, request }) => {
   await page.goto("/#/organizer");
@@ -8,13 +9,8 @@ test("organizer sets up teams, start explains blockers, player sees only their o
   const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob", "Cara", "Dave"] } })).json();
-  const players = [];
-  for (const p of roster.players) {
-    players.push(await (await request.post("/api/access", {
-      data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-    })).json());
-  }
+  const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Cara", "Dave"]) };
+  const players = roster.players.map(player => player.admission);
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
 
   const panel = page.getByRole("region", { name: "Teams", exact: true });
