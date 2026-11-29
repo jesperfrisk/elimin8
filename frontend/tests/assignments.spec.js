@@ -6,9 +6,7 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
   const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank", "Grace"]);
-  // Temporary historical fixture: #95 must replace the unjoined-invitee case,
-  // not silently register this player through self-join.
-  await createLegacyUnjoinedInvitee(request, base, headers, "Unjoined");
+  // Persisted historical unjoined-player coverage lives in controllers/players_retirement_test.go.
   await page.addInitScript(admission => sessionStorage.setItem("elimin8.access.v1", JSON.stringify([admission])), joined[0].admission);
   await page.goto(`/#/player/${owner.game.id}`);
   await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
@@ -28,8 +26,6 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   const game = await (await request.get(base, { headers })).json();
   const assigned = game.players.filter((p) => p.included);
   expect(assigned).toHaveLength(7);
-  expect(game.players.find((p) => !p.included).mission).toBeUndefined();
-  expect(game.players.find((p) => !p.included).victim).toBeUndefined();
   const byID = new Map(assigned.map((p) => [p.id, p]));
   const visited = new Set();
   let next = assigned[0];
@@ -75,12 +71,3 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   await expect(page.getByRole("heading", { name: "This game has ended." })).toBeVisible();
   await expect(mission.getByText(own, { exact: true })).toBeVisible();
 });
-
-// Legacy-only coverage retained until organizer pre-add retirement (#95).
-async function createLegacyUnjoinedInvitee(request, base, headers, name) {
-  const response = await request.post(`${base}/players`, { headers, data: { names: [name] } });
-  expect(response.ok(), "create the intentionally unjoined legacy invitee").toBe(true);
-  const roster = await response.json();
-  expect(roster.players).toHaveLength(1);
-  return roster.players[0];
-}

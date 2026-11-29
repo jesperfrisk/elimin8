@@ -5,6 +5,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Removed
+
+- Organizer player pre-add/bulk invitations and `POST /api/games/{id}/players` (#95). Shared lobby QR/link/code and player self-join are the registration path. Joined rosters, photo moderation, legacy stored-player code recovery and confirmed organizer recovery-code reset remain; only freshly reset codes are shown/copied. Historical unjoined-player regressions now use persisted controller fixtures outside production routes.
+
 ### Added
 
 - Player self-join UI (#91): **Play** accepts a lobby code and unique display name;

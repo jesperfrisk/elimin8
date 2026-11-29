@@ -25,7 +25,7 @@ export function PlayerView({ game, access, action, busy }) {
         </h2>
         <p>
           {lobby
-            ? "Your organizer will start the game when everyone is ready. You can close this page and return with your codes—your place stays joined."
+            ? "Your organizer will start the game when everyone is ready. This device remembers your place; save your private recovery code to return if cookies are cleared."
             : game.me?.status === "withdrawn"
               ? "Your withdrawal is confirmed and your hunter has taken over your victim and mission. You can return here to see the game outcome."
             : game.me?.eliminatedAt

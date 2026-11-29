@@ -96,7 +96,7 @@ Implemented routes use hash navigation:
 
 - `/#/`: landing page and the games this device can open: player games remembered on this device and organizer games remembered in this tab.
 - `/#/organizer`: create a game or reopen it using invitation/management codes.
-- `/#/organizer/{id}`: add named players, copy private invitations, see joined status, reset codes, start/end games.
+- `/#/organizer/{id}`: share the lobby QR/link/code, see joined status, moderate photos, reset lost recovery codes and start/end games. Organizer pre-add and private invitation generation are retired (#95).
 - `/#/player`: register with a lobby code and unique display name, or use the separate private-code recovery form. New registrations show the recovery code once; save it privately for cookie loss or another browser.
 - `/#/join/{invitationCode}`: shared player join link, prefilling the lobby code. A remembered lobby offers **Continue to game** before new registration; it exchanges the game-scoped cookie and supplies the resulting bearer to `/api/join`. **Register a different player** explicitly switches this lobby on a shared device. Private codes are never included in the link or JavaScript storage.
 - `/#/player/{id}`: own lobby membership, active game, and ended-game status. A game this tab has no access to is signed back in from the remembered cookie, or asks for the private code.
@@ -135,7 +135,7 @@ Sound is generated with the Web Audio API (no audio file), so it is silent until
 
 Start/end errors appear beside the game controls, receive keyboard focus, and scroll into view. Messages distinguish missing enabled missions, expired access, missing permissions or games, lifecycle conflicts, invalid data, rate limits, and server/connection failures. **Refresh game** resynchronizes uncertain outcomes; access errors also link to the organizer desk. A successful action followed by a failed state refresh is reported separately from a rejected action.
 
-Organizers can paste player names one per line. Generated codes are held only in page memory and can be copied into individual invitations; they are never written to browser storage. Temporary access tokens and basic game labels are kept in `sessionStorage` for reloads. Private codes allow access from another browser. A returning organizer must retain the management code shown once at creation.
+Players register themselves through the shared lobby invitation and receive a private recovery code once. Organizers cannot add/import players or generate private invitations. A confirmed **Reset code** still issues a fresh recovery code for an existing player and invalidates their old code, bearer admissions and remembered sign-in. Only newly reset codes are shown in page memory and can be copied individually; old codes are never fetched or displayed, and no private code is written to browser storage. Temporary access tokens and basic game labels are kept in `sessionStorage` for reloads. Private codes allow access from another browser. A returning organizer must retain the management code shown once at creation.
 
 MQTT.js subscribes to the role-scoped topic returned by the API. Subscribe acknowledgement is followed by a state fetch, preventing missed events during initial connection or reconnection. Notifications cause authorized fetches; there is no periodic polling. Disconnection is visible, failed fetches retry with backoff, and revoked/expired access prompts code re-entry. MQTT keepalives maintain the transport and do not poll game state.
 

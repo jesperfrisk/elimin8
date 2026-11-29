@@ -2,16 +2,6 @@ import { test, expect } from "@playwright/test";
 import { selfJoin } from "./helpers/selfJoin.js";
 import mqtt from "mqtt";
 
-// Temporary historical fixture: self-join always joins immediately. #95 must
-// replace this excluded legacy-invitee case when organizer pre-add is retired.
-async function createLegacyExcludedInvitee(request, owner, name) {
-  const response = await request.post(`/api/games/${owner.game.id}/players`, {
-    headers: { Authorization: `Bearer ${owner.token}` }, data: { names: [name] },
-  });
-  expect(response.status()).toBe(201);
-  return (await response.json()).players[0];
-}
-
 test("mobile navigation and entry forms fit the viewport", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -28,7 +18,7 @@ test("mobile navigation and entry forms fit the viewport", async ({ page }, test
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("manual player self-join, organizer roster, live start/end, and legacy excluded invitees", async ({
+test("manual player self-join, organizer roster, and live start/end", async ({
   page,
   browser,
   request,
@@ -53,9 +43,7 @@ test("manual player self-join, organizer roster, live start/end, and legacy excl
   await page.getByLabel("Mission texts", { exact: true }).fill("Get a high-five.");
   await page.getByRole("button", { name: "Add missions +", exact: true }).click();
   await expect(page.getByText("1 enabled / 1 total", { exact: true })).toBeVisible();
-  const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
-  const bob = await createLegacyExcludedInvitee(request, owner, "Bob");
-  const bobCode = bob.code;
+  // Historical exclusion/code-admission assertions moved to players_retirement_test.go.
   await selfJoin(request, invitation, "Charlie");
   const playerContext = await browser.newContext();
   const player = await playerContext.newPage();
@@ -88,16 +76,9 @@ test("manual player self-join, organizer roster, live start/end, and legacy excl
     await expect(
       player.getByRole("heading", { name: "The game is on." }),
     ).toBeVisible({ timeout: 20000 });
-    await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: "Bob" })
-        .getByText("Not included"),
-    ).toBeVisible();
-    const lateJoin = await request.post("/api/access", {
-      data: { invitationCode: invitation, code: bobCode, role: "player" },
-    });
+    const lateJoin = await request.post("/api/join", { data: { invitationCode: invitation, name: "Late player" } });
     expect(lateJoin.status()).toBe(409);
+    expect((await lateJoin.json()).code).toBe("lobby_closed");
     await player.reload();
     await expect(
       player.getByRole("heading", { name: "The game is on." }),

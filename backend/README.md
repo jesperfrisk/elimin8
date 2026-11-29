@@ -123,7 +123,7 @@ Startup creates a unique invitation-code index and the access-token TTL index. G
 
 All game mutations take a per-game mutex from a bounded lock pool. Persistence uses an atomic `updateOne` filtered by game ID and previous revision. If another instance changes the game, the service reloads and rechecks the rules before retrying. Starting selects joined players and sets the active status in the same write, so a concurrent join either commits first and is included or is rejected after the start. MongoDB is the final concurrency authority.
 
-Roster size has no small application-level total-player cap. MongoDB documents have a 16 MiB limit; the repository reserves space by rejecting writes above 12 MiB, and request bodies are limited to 1 MiB. Adding players accepts up to 50 names per request; the frontend automatically submits larger rosters in batches of 25. Concurrent scrypt calculations are bounded to control memory use.
+Roster size has no small application-level total-player cap. MongoDB documents have a 16 MiB limit; the repository reserves space by rejecting writes above 12 MiB, and request bodies are limited to 1 MiB. Each self-join registers one player; there is no organizer bulk-import route. Concurrent scrypt calculations are bounded to control memory use.
 
 Related assignment, elimination, and scoring changes must be atomic. If these operations span multiple documents, local development and deployment will need a MongoDB replica set to support transactions.
 
@@ -151,7 +151,6 @@ Game lifecycle, organizer rosters, lobby missions, manual/random teams, team-saf
 | POST | `/api/games/{id}/session` | Matching Origin and valid game remember cookie: exchange for player Admission; 401 for invalid/expired/revoked credentials; no cookie/expiry renewal |
 | DELETE | `/api/games/{id}/session` | Matching Origin: revoke the current game's remembered credential and its linked admissions, clear its cookie, return 204 (also when absent/unknown) |
 | GET | `/api/games/{id}` | Read the caller's authorized view. After a survival ending it also carries `endReason: "survival"` and `winner: { "kind": "player"\|"team", "id", "name" }` (`null` before the end; `winnerId` is set for player winners only) |
-| POST | `/api/games/{id}/players` | Organizer: add `{ "names": ["Alice", "Bob"] }`; returns generated private codes once |
 | POST | `/api/games/{id}/players/{player}/code` | Organizer: reset a player's code and revoke prior credentials |
 | POST | `/api/games/{id}/missions` | Organizer, lobby only: add `{ "texts": ["Get a high-five.", "Say pineapple."] }`; returns enabled mission entries |
 | PATCH | `/api/games/{id}/missions/{mission}` | Organizer, lobby only: set `{ "enabled": false }` or `{ "enabled": true }` |
@@ -252,7 +251,7 @@ Service/controller tests need no running database.
 
 ### Self-join (#72; parent #70)
 
-`POST /api/join` with `{ "invitationCode", "name" }` creates and joins a player in an open lobby, so players no longer need the organizer to add them first. The organizer pre-add route is unchanged during this additive slice. The entry UI is #91 and retiring pre-add is #95.
+`POST /api/join` with `{ "invitationCode", "name" }` creates and joins a player in an open lobby, so players no longer need the organizer to add them first. The entry UI (#91), shared organizer QR/link (#92) and organizer pre-add retirement (#95) are delivered. `POST /api/games/{id}/players` is no longer registered and returns the ordinary unsupported/not-found response without modifying any game. Existing stored players can still recover using their private code, and the organizer reset-code route remains available with its original revocation semantics.
 
 - **Registration is one revision-checked write** to the single game document, with no multi-document transaction. The lobby check, the name-uniqueness check and the numbering run inside it, so concurrent joins (including from other API instances) and a racing start or end are each decided exactly once: a registration either commits into the lobby roster before it freezes or is refused with `lobby_closed`. The new player has `joinedAt` set, a stable display number (`len(players)+1`, never reused), credential version 1 and a freshly generated private code (8 characters, hashed with the existing bounded scrypt). A name never authenticates or reclaims anyone.
 - **Names are unique per game** across every player, including organizer-added invitees who have not joined and historical duplicates, which are never renamed. Two names are the same when `NameKey` makes them equal: Unicode NFKC, case folding, NFKC again, control and invisible format characters dropped, and every run of whitespace (tabs and newlines included) collapsed to one space. So `Alex`, ` alex `, `ALEX`, full-width `Ａｌｅｘ`, `Al<zero-width space>ex`, `Alex  B` and `Alex B`, and `é` as one character or as `e` plus an accent all collide. Look-alike letters from other alphabets (a Cyrillic `а` for a Latin `a`) are not detected. The display name keeps its trimmed original spelling. Names are 1 to 80 characters after trimming and must have something visible.

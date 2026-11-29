@@ -28,7 +28,7 @@ All 16 MVP capabilities are implemented on `dev`. The evidence below maps each
 checkbox to the merged implementation and regression coverage; completion does
 not mean every deployment has been refreshed or every follow-up is resolved.
 
-Joining fixture preparation (#94) adds regression coverage: remaining real browser setups use self-join and the lifecycle covers manual entry; synthetic board/photo/recap tests are unchanged. This does not complete Phase 3 joining or retire organizer pre-add; its named historical excluded-player case remains until #95.
+Joining fixture preparation (#94) moved the remaining ordinary browser setups to self-join and exercised manual entry. Retirement (#95) moves its historical excluded-player assertions into explicit repository-persisted controller fixtures; synthetic board/photo/recap tests remain unchanged.
 
 | Capability | Implementation | Verification |
 | --- | --- | --- |
@@ -75,17 +75,17 @@ feature. Phase 2/3 work below retains its existing scope.
 - [x] Live game dashboard (public board API #36, board UI #39, elimination moment #40 and photos on tiles #41)
 - [x] Advanced post-game statistics (recap API #38/#85, recap UI #42)
 
-Joining fixture preparation (#93): the seven core gameplay browser specs now register ordinary players through the shared self-join helper. Explicit unjoined-invitee coverage remains in a named temporary legacy fixture for #95; this does not complete QR/manual joining or retire organizer pre-add.
+Joining fixture preparation (#93) moved seven core gameplay specs to self-join. Retirement (#95) moves the historical unjoined-player coverage into repository-persisted controller fixtures, preserving exclusion, assignment privacy and legacy code recovery without a production creation endpoint.
 
 ## Phase 3: Frictionless Joining and Richer Play
 
 Joining and recovery:
 
-- [ ] One shared QR code per lobby (replaces per-player QR invitations): players scan it, enter their name, and press **Join** (backend self-join `POST /api/join` delivered in #72; manual player self-join and shared join-link route delivered in #91; organizer QR display #92 and retiring organizer pre-add #95 remain)
+- [x] One shared QR code per lobby (replaces per-player QR invitations): players scan it, enter their name, and press **Join** (backend #72; manual entry/shared route #91; organizer QR/link/code #92; organizer pre-add API/UI retired in #95 with legacy stored-player recovery and organizer code reset preserved)
 - [x] Persistent cookie holding the player's unique ID, so they stay signed in as the same player (credential storage/issuance #82, session exchange/revocation #83, browser restoration, renewal and sign-out #84; parent #71)
-- [x] Cookie-loss recovery: players can re-enter their unique code to reclaim their player and have the cookie set again (code login issues the remembered cookie in #82, session endpoints in #83, recovery form in #84; the shared QR and self-join items below are separate and still pending)
+- [x] Cookie-loss recovery: players can re-enter their unique code to reclaim their player and have the cookie set again (code login issues the remembered cookie in #82, session endpoints in #83, recovery form in #84; shared QR/manual self-join and pre-add retirement are delivered in #91/#92/#95)
 
-Organizer invitation display (#92): the shared lobby QR, public join link and readable/copyable code are delivered. The QR uses the player entry route from #91; organizer pre-add retirement remains #95, so the full joining item stays unchecked.
+Organizer invitation display (#92) delivers one shared lobby QR, public join link and readable/copyable code, using player entry #91. Retirement (#95) completes the joining slice by removing organizer pre-add and private invitations while keeping photo moderation and confirmed recovery-code reset.
 
 Eliminations and missions:
 
