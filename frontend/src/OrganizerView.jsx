@@ -23,7 +23,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   function transition(name) {
     const message =
       name === "start"
-        ? `Start with ${game.joinedCount} joined player(s)? ${game.invitedCount - game.joinedCount} invited player(s) have not joined and will be excluded.`
+        ? `Start with ${game.joinedCount} joined player(s)?${game.invitedCount > game.joinedCount ? ` ${game.invitedCount - game.joinedCount} player(s) from an older lobby have not joined and will be excluded.` : ""}`
         : "End this game? This cannot be undone.";
     if (!window.confirm(message)) return;
     run(async () => {
@@ -52,7 +52,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           <h2>Player roster</h2>
           <p className="muted">
             {lobby
-              ? "Add your players, then give each one their private code."
+              ? "Share the lobby QR, link or code. Players join with their own display name."
               : "The roster is closed. Only players who joined before the start participate."}
           </p>
           {lobby && game.joinedCount < 2 && <p className="muted">At least two players must join before the game can start.</p>}
@@ -92,13 +92,13 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           </div>
         </div>
       )}
-      <div className={lobby ? "roster-layout" : ""}>
+      <div>
         <section className="panel roster" aria-label="Player roster">
           {!players.length ? (
             <div className="empty">
               <span>＋</span>
               <h3>An empty lobby. A fresh start.</h3>
-              <p>Add your first players to get things going.</p>
+              <p>Share the invitation above. Players appear here as they join.</p>
             </div>
           ) : (
             <div className="table-scroll">
@@ -130,7 +130,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
                           {lobby
                             ? p.joinedAt
                               ? "Joined"
-                              : "Invited"
+                              : "Not joined"
                             : p.included
                               ? p.status === "withdrawn" ? "Withdrawn" : p.eliminatedAt ? "Eliminated" : "Active"
                               : "Not included"}
@@ -181,88 +181,18 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
             </div>
           )}
         </section>
-        {lobby && (
-          <section className="panel">
-            <h2>Add players</h2>
-            <p>
-              One name per line. Every player gets their own private code.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const names = new FormData(form)
-                  .get("names")
-                  .split("\n")
-                  .map((n) => n.trim())
-                  .filter(Boolean);
-                action(async () => {
-                  if (!names.length)
-                    throw new Error("Enter at least one player name.");
-                  if (names.some((name) => [...name].length > 80))
-                    throw new Error(
-                      "Player names can contain up to 80 characters.",
-                    );
-                  // Batch large rosters without limiting the total number of players.
-                  for (
-                    let offset = 0;
-                    offset < names.length;
-                    offset += 25
-                  ) {
-                    const result = await request(
-                      `/api/games/${game.id}/players`,
-                      {
-                        method: "POST",
-                        token: access.token,
-                        body: { names: names.slice(offset, offset + 25) },
-                      },
-                    );
-                    setIssued((prev) => [...result.players, ...prev]);
-                    form.elements.names.value = names
-                      .slice(offset + 25)
-                      .join("\n");
-                  }
-                  form.reset();
-                });
-              }}
-            >
-              <label>
-                Player names
-                <textarea
-                  name="names"
-                  disabled={busy}
-                  required
-                  rows={5}
-                  placeholder={"Alex\nSam\nJordan"}
-                />
-              </label>
-              <button disabled={busy}>
-                {busy ? "Adding…" : "Add to roster +"}
-              </button>
-            </form>
-          </section>
-        )}
       </div>
       <LobbyMissions game={game} access={access} action={action} busy={busy} />
       {!!issued.length && (
         <section className="secret-panel">
           <div className="section-heading">
             <div>
-              <h2>Private player codes</h2>
+              <h2>New recovery codes</h2>
               <p>
                 Shown here until you leave this page. Share each code only
                 with its player. Lost codes can be reset.
               </p>
             </div>
-            <CopyButton
-              text={issued
-                .map(
-                  (p) =>
-                    `${p.name}\nGame: ${game.invitationCode}\nPrivate code: ${p.code}`,
-                )
-                .join("\n\n")}
-              label="Copy all invitations"
-            />
           </div>
           <div className="issued-grid">
             {issued.map((p) => (
@@ -270,14 +200,14 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
                 <strong>{p.name}</strong>
                 <code>{p.code}</code>
                 <CopyButton
-                  text={`Hi ${p.name}! Join Elimin8 at ${location.origin}/#/player\nGame: ${game.invitationCode}\nYour private code: ${p.code}`}
-                  label="Copy invitation"
+                  text={`Player: ${p.name}\nLobby: ${game.invitationCode}\nPrivate recovery code: ${p.code}`}
+                  label="Copy recovery code"
                 />
               </div>
             ))}
           </div>
           <button className="text-button" onClick={() => setIssued([])}>
-            Hide private codes
+            Hide recovery codes
           </button>
         </section>
       )}

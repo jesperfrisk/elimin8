@@ -108,7 +108,6 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
           <span>{lobby ? "Joined the lobby" : "Game participants"}</span>
           <strong>
             {lobby ? game.joinedCount : game.participantCount}
-            <small>{lobby ? ` / ${game.invitedCount}` : ""}</small>
           </strong>
         </div>
         <div>

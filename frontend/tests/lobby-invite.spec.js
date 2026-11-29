@@ -69,7 +69,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
       expect(await page.evaluate(() => window.copiedInvitation)).toBe(link.href);
       await invitation.getByRole("button", { name: "Copy lobby code", exact: true }).click();
       expect(await page.evaluate(() => window.copiedInvitation)).toBe(owner.game.invitationCode);
-      await expect(page.getByLabel("Player names")).toBeVisible();
+      await expect(page.getByLabel("Player names")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`lobby-invitation-${viewport.width}.png`), fullPage: true });
 
