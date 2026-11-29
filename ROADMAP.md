@@ -91,7 +91,14 @@ Eliminations and missions:
 
 - [x] Notify an eliminated player that they are out, who eliminated them, and how (the mission used); a persistent private in-app notice (`me.elimination`, #74), no push or OS notifications; the accept/decline step before elimination already exists
 - [x] Mission presets (e.g. make someone laugh, high five, cheers, selfie) selectable when configuring a lobby (#75)
-- [ ] Dynamic targets and missions: only the *current* target can be eliminated, and a player's target and mission may change during play
+- [x] Dynamic targets and missions: only the *current* target can be eliminated, and a player's target and mission may change during play (verified in #107: existing inheritance and team-circle repair, with no additional reassignment mechanic)
+
+Dynamic-assignment evidence (#107):
+
+- Current-target enforcement: `TestEliminationOnlyAssignedTargetAndPreservesCircle` and `TestEliminationCannotAcceptLegacyNonTargetClaim` in [eliminations_test.go](backend/internal/services/eliminations_test.go). `TestRepairRejectsFormerLivingTargetWithoutMutation` in [eliminations_dynamic_test.go](backend/internal/services/eliminations_dynamic_test.go) also rejects a formerly valid, still-living target after elimination- or withdrawal-triggered repair, without changing state or sending an update.
+- Target and mission inheritance: `TestEliminationDeclinePrivacyAndReconnect` in [eliminations_test.go](backend/internal/services/eliminations_test.go) and `TestWithdrawalTransfersAssignmentsWithoutAKill` in [withdrawals_test.go](backend/internal/services/withdrawals_test.go). The existing [elimination](frontend/tests/eliminations.spec.js) and [withdrawal](frontend/tests/withdrawal.spec.js) browser tests assert the new target and mission in player API responses and the live UI; elimination coverage also checks reload recovery.
+- Obsolete claims: `TestEliminationConcurrentResponsesAndStaleClaims` in [eliminations_test.go](backend/internal/services/eliminations_test.go), `TestWithdrawalCancelsPendingEliminationClaims` in [withdrawals_test.go](backend/internal/services/withdrawals_test.go), and `TestRepairCancelsReportsWhoseTargetChanged` in [eliminations_repair_test.go](backend/internal/services/eliminations_repair_test.go) cover cancelled claims and rejected acceptance after a participant leaves or assignments change. `TestRepairCancellationSurvivesConcurrentResponseRetry` in the repair tests covers optimistic-write retries.
+- Team-safe reassignment: `TestAuditTeammateVictims` in [team_victim_audit_test.go](backend/internal/services/team_victim_audit_test.go) checks starts and elimination/withdrawal transfers across team-size partitions, preserving one safe circle and matching player target projections.
 
 Media:
 

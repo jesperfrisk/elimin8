@@ -5,6 +5,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Verified
+
+- Dynamic targets and missions (#107): reconciled the roadmap with existing current-target enforcement, mission/target inheritance and team-circle repair. Added regression coverage rejecting a former, still-living target after either elimination- or withdrawal-triggered repair, with no persisted mutation or notification. Existing player API/UI inheritance and stale-claim tests are mapped in the roadmap; gameplay is unchanged.
+
 ### Removed
 
 - Organizer player pre-add/bulk invitations and `POST /api/games/{id}/players` (#95). Shared lobby QR/link/code and player self-join are the registration path. Joined rosters, photo moderation, legacy stored-player code recovery and confirmed organizer recovery-code reset remain; only freshly reset codes are shown/copied. Historical unjoined-player regressions now use persisted controller fixtures outside production routes.
