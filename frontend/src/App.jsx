@@ -154,7 +154,9 @@ export function App() {
             </button>
           </div>
         )}
-        {gameId && access ? (
+        {role === "join" ? (
+          <PlayerHome key={gameId || "join"} run={run} busy={busy} admitted={admitted} saved={listed} invitationCode={gameId || ""} />
+        ) : gameId && access ? (
           <GamePage
             key={`${role}/${gameId}`}
             access={access}

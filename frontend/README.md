@@ -97,7 +97,8 @@ Implemented routes use hash navigation:
 - `/#/`: landing page and the games this device can open: player games remembered on this device and organizer games remembered in this tab.
 - `/#/organizer`: create a game or reopen it using invitation/management codes.
 - `/#/organizer/{id}`: add named players, copy private invitations, see joined status, reset codes, start/end games.
-- `/#/player`: join or return using invitation/private player codes.
+- `/#/player`: register with a lobby code and unique display name, or use the separate private-code recovery form. New registrations show the recovery code once; save it privately for cookie loss or another browser.
+- `/#/join/{invitationCode}`: shared player join link, prefilling the lobby code. A remembered lobby offers **Continue to game** before new registration; it exchanges the game-scoped cookie and supplies the resulting bearer to `/api/join`. **Register a different player** explicitly switches this lobby on a shared device. Private codes are never included in the link or JavaScript storage.
 - `/#/player/{id}`: own lobby membership, active game, and ended-game status. A game this tab has no access to is signed back in from the remembered cookie, or asks for the private code.
 - `/#/board/{id}`: the public live board (no login, no app chrome), see below.
 
