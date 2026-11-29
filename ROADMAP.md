@@ -28,6 +28,8 @@ All 16 MVP capabilities are implemented on `dev`. The evidence below maps each
 checkbox to the merged implementation and regression coverage; completion does
 not mean every deployment has been refreshed or every follow-up is resolved.
 
+Joining fixture preparation (#94) adds regression coverage: remaining real browser setups use self-join and the lifecycle covers manual entry; synthetic board/photo/recap tests are unchanged. This does not complete Phase 3 joining or retire organizer pre-add; its named historical excluded-player case remains until #95.
+
 | Capability | Implementation | Verification |
 | --- | --- | --- |
 | Create games | [Lifecycle service](backend/internal/services/lifecycle.go) | `TestLifecycleAndPrivacy` in [games tests](backend/internal/services/games_test.go) |
@@ -78,7 +80,6 @@ feature. Phase 2/3 work below retains its existing scope.
 Joining and recovery:
 
 - [ ] One shared QR code per lobby (replaces per-player QR invitations): players scan it, enter their name, and press **Join** (backend self-join `POST /api/join` delivered in #72; the QR and entry UI #91 and retiring organizer pre-add #95 remain)
-  - Fixture preparation (#94): remaining browser setups use self-join and the lifecycle covers manual entry; synthetic board/photo/recap tests are unchanged. Organizer pre-add and its named historical excluded-player case remain until #95.
 - [x] Persistent cookie holding the player's unique ID, so they stay signed in as the same player (credential storage/issuance #82, session exchange/revocation #83, browser restoration, renewal and sign-out #84; parent #71)
 - [x] Cookie-loss recovery: players can re-enter their unique code to reclaim their player and have the cookie set again (code login issues the remembered cookie in #82, session endpoints in #83, recovery form in #84; the shared QR and self-join items below are separate and still pending)
 
