@@ -15,9 +15,9 @@ export BUILD_REVISION
 up: preflight
 	docker compose up --build --wait
 
-## Start the stack and print every local URL (app, backend, web UIs).
-## Seeding sample games is planned (#96/#97); none is loaded yet.
+## Start the healthy stack, seed/reuse local examples, and print local URLs.
 dev: up
+	@bash scripts/dev-seed.sh
 	@bash scripts/dev-urls.sh
 
 ## Fail early, naming the .env variable, if a published host port is taken.
@@ -47,9 +47,11 @@ build:
 ## will write (path to agree with the seeding ticket); removing it lets the next
 ## `make dev` seed again.
 SEED_MANIFEST ?= .dev-seed.json
+export SEED_MANIFEST
 reset:
+	@test -n "$$SEED_MANIFEST" || { echo "SEED_MANIFEST must name a local file." >&2; exit 1; }
 	docker compose down --volumes --remove-orphans
-	rm -f -- $(SEED_MANIFEST)
+	rm -f -- "$$SEED_MANIFEST" "$$SEED_MANIFEST.lock"
 
 ## Alias of reset (kept for existing habits)
 clean: reset

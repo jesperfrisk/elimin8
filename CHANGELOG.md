@@ -120,6 +120,8 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 - Browser fixture preparation (#94): remaining real player setups use the shared self-join helper, and the game lifecycle exercises manual player registration. Synthetic board/photo/recap views and all recovery/privacy assertions remain; one named legacy excluded-invitee fixture awaits #95.
 
+- `make dev` now explicitly runs the development seeder after Compose/API readiness (#97), preserves project and host-port settings, prints seeded links, and shares `SEED_MANIFEST` with reset. The separate tooling image/profile is absent from ordinary startup; repeat/failure progress stays in the local credential artifact.
+
 ### Added
 
 

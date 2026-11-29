@@ -12,14 +12,14 @@ Elimin8 manages secret assignments, teams, eliminations, withdrawals, timers, an
 
 ## Run Locally
 
-Install Docker with Docker Compose v2 and start Docker Desktop (using Linux containers on Windows). From the repository root:
+Install Docker with Docker Compose v2 and start Docker Desktop (using Linux containers on Windows). Make targets also require GNU Make and Bash; on Windows, use a shell with those tools and access to your Docker engine, such as WSL with Docker Desktop integration. From the repository root:
 
 ```sh
 cp .env.example .env   # first time only: fill in the empty credentials
 make dev
 ```
 
-`make dev` runs `make up` (a host-port preflight, then `docker compose up --build --wait`) and prints every local URL. See the [Makefile](Makefile) for all shortcuts, or run `docker compose` directly. Seeding sample games into `make dev` is planned ([#96](https://github.com/jesperfrisk/elimin8/issues/96)/[#97](https://github.com/jesperfrisk/elimin8/issues/97)); today the stack starts empty.
+`make dev` runs `make up` (a host-port preflight, then `docker compose up --build --wait`), checks API readiness, creates or reuses the individual/team example lobbies through the real HTTP API, and prints their links plus every local stack URL (#96/#97). Go compilation and seeding run in an explicitly invoked development Docker container. See the [Makefile](Makefile) for all shortcuts. Ordinary `make up`, production startup and CI never seed data.
 
 - Frontend: http://localhost:3000
 - Backend readiness: http://localhost:8080/api/health/ready
@@ -43,6 +43,19 @@ For a lobby QR that phones can open, first open the organizer desk at `http://<y
 make logs
 make down
 ```
+
+### Seeded development examples
+
+The examples stay in the lobby with joined players and enabled missions, ready to start. Seeded links use the frontend port actually published by this Compose project, including `.env` overrides. The helper reaches `http://backend:8080` inside the same project network, independently of the backend's host port. `COMPOSE_PROJECT_NAME` selects the project as usual; no `.env` values or existing port choices are rewritten.
+
+Credentials and resumable progress are stored only in the gitignored `.dev-seed.json` in the repository root. The console prints game links and the artifact location, without private codes or tokens. To put the artifact elsewhere, use the same override for both commands:
+
+```sh
+make dev SEED_MANIFEST=".local/seed state.json"
+make reset SEED_MANIFEST=".local/seed state.json"
+```
+
+Keep custom credential artifacts out of version control and outside the backend/frontend Docker build contexts, or exclude their paths in the matching `.dockerignore`. The manifest's parent directory is mounted into the tooling container so progress can be saved atomically; Unix files belong to the invoking user. Repeating `make dev` reuses completed examples and resumes recorded progress without deleting unrelated games or photos. If readiness, configuration or seeding fails, the command fails, preserves progress and leaves the stack running for inspection. Follow the seeder's recovery guidance for an uncertain request rather than deleting the manifest and retrying blindly. Reset also removes the matching `.lock` sidecar, including a stale lock after a killed seed process. After a project reset removes data and the matching manifest, the next `make dev` creates fresh examples.
 
 `make down` (`docker compose down`) stops the stack and preserves all data.
 

@@ -1,0 +1,15 @@
+# Loaded only by scripts/dev-seed.sh, never by ordinary up or production startup.
+services:
+  seed:
+    profiles: [dev-tools]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.seed
+    volumes:
+      # Mount the directory: the seeder atomically renames its progress file.
+      - type: bind
+        source: "${SEED_MANIFEST_DIR:?Run scripts/dev-seed.sh to resolve the manifest directory}"
+        target: /seed-state
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
