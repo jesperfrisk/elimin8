@@ -99,6 +99,8 @@ Media:
 - [x] Object storage (RustFS or another S3-compatible store) in the Docker Compose infrastructure
 - [x] Delete all uploaded images 24 hours after the game ends (configurable retention, `PHOTO_RETENTION_HOURS`; #37 / #55)
 
+Development seeder CLI (#96): ready individual and team examples, real API-only self-joining, private resumable checkpoints and confirmed-reset recovery are delivered. This is partial developer-experience delivery; automatic Docker-based `make dev` invocation is the separate #97 slice.
+
 Developer experience:
 
 - [ ] `make dev`: seed realistic test data (lobbies with believable players) (partial, #105: `make dev` starts the stack with a host-port preflight, the mongo-express and RustFS console web UIs, and prints local URLs; seeding is #96/#97)

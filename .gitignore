@@ -53,3 +53,7 @@ node_modules/
 # Local MongoDB data
 /backend/data/
 /backend/dump/
+
+# Explicit development seeder credentials and serialized-writer lock
+.dev-seed.json
+.dev-seed.json.lock
