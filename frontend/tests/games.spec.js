@@ -1,5 +1,16 @@
 import { test, expect } from "@playwright/test";
+import { selfJoin } from "./helpers/selfJoin.js";
 import mqtt from "mqtt";
+
+// Temporary historical fixture: self-join always joins immediately. #95 must
+// replace this excluded legacy-invitee case when organizer pre-add is retired.
+async function createLegacyExcludedInvitee(request, owner, name) {
+  const response = await request.post(`/api/games/${owner.game.id}/players`, {
+    headers: { Authorization: `Bearer ${owner.token}` }, data: { names: [name] },
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()).players[0];
+}
 
 test("mobile navigation and entry forms fit the viewport", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -8,6 +19,8 @@ test("mobile navigation and entry forms fit the viewport", async ({ page }, test
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("mobile-home.png"), fullPage: true });
   await page.getByRole("link", { name: "Join a game" }).click();
+  await expect(page.getByLabel("Lobby code", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Display name")).toBeVisible();
   await expect(page.getByLabel("Your private player code")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Organize", exact: true }).click();
@@ -15,7 +28,7 @@ test("mobile navigation and entry forms fit the viewport", async ({ page }, test
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("organizer roster, private entry, live start/end, and excluded invitees", async ({
+test("manual player self-join, organizer roster, live start/end, and legacy excluded invitees", async ({
   page,
   browser,
   request,
@@ -40,29 +53,21 @@ test("organizer roster, private entry, live start/end, and excluded invitees", a
   await page.getByLabel("Mission texts", { exact: true }).fill("Get a high-five.");
   await page.getByRole("button", { name: "Add missions +", exact: true }).click();
   await expect(page.getByText("1 enabled / 1 total", { exact: true })).toBeVisible();
-  await page.getByLabel("Player names").fill("Alice\nBob\nCharlie");
-  await page.getByRole("button", { name: "Add to roster" }).click();
-  await expect(page.locator(".issued-code")).toHaveCount(3);
-  const aliceCode = await page
-    .locator(".issued-code")
-    .filter({ hasText: "Alice" })
-    .locator("code")
-    .textContent();
-  const bobCode = await page
-    .locator(".issued-code")
-    .filter({ hasText: "Bob" })
-    .locator("code")
-    .textContent();
-  const charlieCode = await page.locator(".issued-code").filter({ hasText: "Charlie" }).locator("code").textContent();
-  expect((await request.post("/api/access", { data: { invitationCode: invitation, code: charlieCode, role: "player" } })).status()).toBe(200);
+  const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
+  const bob = await createLegacyExcludedInvitee(request, owner, "Bob");
+  const bobCode = bob.code;
+  await selfJoin(request, invitation, "Charlie");
   const playerContext = await browser.newContext();
   const player = await playerContext.newPage();
   player.on("pageerror", (error) => consoleErrors.push(error.message));
   try {
     await player.goto(`${baseURL}/#/player`);
-    await player.getByLabel("Game invitation code").fill(invitation);
-    await player.getByLabel("Your private player code").fill(aliceCode);
-    await player.getByRole("button", { name: "Enter game" }).click();
+    await player.getByLabel("Lobby code", { exact: true }).fill(invitation);
+    await player.getByLabel("Display name").fill("Alice");
+    await player.getByRole("button", { name: "Join game", exact: true }).click();
+    await expect(player.getByRole("heading", { name: "Save your recovery code" })).toBeVisible();
+    expect(await player.locator(".join-recovery-code").textContent()).toHaveLength(8);
+    await player.getByRole("button", { name: "Continue to game", exact: true }).click();
     await expect(
       player.getByRole("heading", {
         name: "Your place in the lobby is confirmed.",
@@ -118,19 +123,8 @@ test("MQTT topic isolation, code reset, and API permission checks", async ({
   expect(create.status()).toBe(201);
   const owner = await create.json();
   const auth = { Authorization: `Bearer ${owner.token}` };
-  const roster = await request.post(`/api/games/${owner.game.id}/players`, {
-    headers: auth,
-    data: { names: ["Private player"] },
-  });
-  const [issued] = (await roster.json()).players;
-  const login = await request.post("/api/access", {
-    data: {
-      invitationCode: owner.game.invitationCode,
-      code: issued.code,
-      role: "player",
-    },
-  });
-  const player = await login.json();
+  const issued = await selfJoin(request, owner.game.invitationCode, "Private player");
+  const player = issued.admission;
   const websocketURL = baseURL.replace(/^http/, "ws") + "/api/mqtt";
   const client = await mqtt.connectAsync(websocketURL, {
     username: player.token,
@@ -154,7 +148,7 @@ test("MQTT topic isolation, code reset, and API permission checks", async ({
     const data = await view.json();
     expect(data.players).toBeUndefined();
     expect(data.me.name).toBe("Private player");
-    expect(JSON.stringify(data)).not.toContain(issued.code);
+    expect(JSON.stringify(data)).not.toContain(issued.recoveryCode);
     const reset = await request.post(
       `/api/games/${owner.game.id}/players/${issued.id}/code`,
       { headers: auth },
@@ -168,7 +162,7 @@ test("MQTT topic isolation, code reset, and API permission checks", async ({
     const oldLogin = await request.post("/api/access", {
       data: {
         invitationCode: owner.game.invitationCode,
-        code: issued.code,
+        code: issued.recoveryCode,
         role: "player",
       },
     });

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { fitGrid, initials, avatarHue, statusLabel, TILE_ASPECT } from "../src/boardLayout.js";
 
 // ---- Pure layout helpers: no browser and no backend needed. ----
@@ -66,12 +67,9 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
   const id = owner.game.id;
   const base = `/api/games/${id}`;
   const auth = a => ({ Authorization: `Bearer ${a.token}` });
-  const roster = await (await request.post(`${base}/players`, { headers: auth(owner), data: { names: ["Alice", "Bob", "Charlie", "Dana"] } })).json();
   await request.post(`${base}/missions`, { headers: auth(owner), data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
-  const players = [];
-  for (const p of roster.players) players.push(await (await request.post("/api/access", {
-    data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-  })).json());
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]);
+  const players = joined.map(player => player.admission);
 
   // A fresh browser context: no stored access, no cookies, no login.
   const context = await browser.newContext();

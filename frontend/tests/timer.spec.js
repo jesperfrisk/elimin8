@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("organizer sets and clears the time limit, and everyone sees a countdown once started", async ({ page, request }) => {
   await page.goto("/#/organizer");
@@ -18,10 +19,7 @@ test("organizer sets and clears the time limit, and everyone sees a countdown on
   const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob"] } })).json();
-  for (const p of roster.players) {
-    await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" } });
-  }
+  await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob"]);
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
   await expect(page.getByRole("row").filter({ hasText: "Bob" }).getByText("Joined", { exact: true })).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());

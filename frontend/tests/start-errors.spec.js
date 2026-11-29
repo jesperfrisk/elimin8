@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoin } from "./helpers/selfJoin.js";
 
 test("start errors stay visible beside controls and explain how to recover", async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -9,8 +10,7 @@ test("start errors stay visible beside controls and explain how to recover", asy
   const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob"] } })).json();
-  await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: roster.players[0].code, role: "player" } });
+  await selfJoin(request, owner.game.invitationCode, "Alice");
   await expect(page.getByRole("row").filter({ hasText: "Alice" }).getByText("Joined", { exact: true })).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());
   const alert = page.locator(".game-action-error");
@@ -22,7 +22,7 @@ test("start errors stay visible beside controls and explain how to recover", asy
     await expect(page.getByText("Lobby open", { exact: true })).toBeVisible();
   }
   await startAndExpect("At least two players must join the lobby");
-  await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: roster.players[1].code, role: "player" } });
+  await selfJoin(request, owner.game.invitationCode, "Bob");
   await expect(page.getByRole("row").filter({ hasText: "Bob" }).getByText("Joined", { exact: true })).toBeVisible();
   await startAndExpect("Add or enable at least one mission");
   const added = await (await request.post(`${base}/missions`, { headers, data: { texts: ["Disabled task"] } })).json();
