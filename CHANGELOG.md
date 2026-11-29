@@ -97,6 +97,7 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Changed
 
+- Browser fixture preparation (#93): one shared self-join helper registers distinct players through `POST /api/join`, and the seven core gameplay specs now use it without changing their gameplay or privacy assertions. Historical unjoined-invitee coverage is isolated as a temporary legacy fixture for #95; organizer pre-add is not retired.
 - Login and game-creation rate limits are now keyed by a validated client
   address instead of the socket peer (#52), so players behind the Compose
   Nginx proxy no longer share one bucket. `TRUSTED_PROXIES` (comma-separated

@@ -1,16 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("kill board lists names and status only and moves a name on elimination", async ({ browser, request }) => {
   const owner = await (await request.post("/api/games", { data: { name: `Kill board ${Date.now()}` } })).json();
   const base = `/api/games/${owner.game.id}`;
   const auth = a => ({ Authorization: `Bearer ${a.token}` });
   const headers = auth(owner);
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob", "Charlie", "Dana"] } })).json();
+  const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
-  const players = [];
-  for (const p of roster.players) players.push(await (await request.post("/api/access", {
-    data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-  })).json());
+  const players = roster.players.map(player => player.admission);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();
@@ -66,12 +64,9 @@ test("kill board moves a withdrawn player to Withdrawn live", async ({ browser, 
   const base = `/api/games/${owner.game.id}`;
   const auth = a => ({ Authorization: `Bearer ${a.token}` });
   const headers = auth(owner);
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob", "Charlie", "Dana"] } })).json();
+  const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
-  const players = [];
-  for (const p of roster.players) players.push(await (await request.post("/api/access", {
-    data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-  })).json());
+  const players = roster.players.map(player => player.admission);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();

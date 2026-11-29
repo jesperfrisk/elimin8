@@ -73,6 +73,8 @@ feature. Phase 2/3 work below retains its existing scope.
 - [x] Live game dashboard (public board API #36, board UI #39, elimination moment #40 and photos on tiles #41)
 - [x] Advanced post-game statistics (recap API #38/#85, recap UI #42)
 
+Joining fixture preparation (#93): the seven core gameplay browser specs now register ordinary players through the shared self-join helper. Explicit unjoined-invitee coverage remains in a named temporary legacy fixture for #95; this does not complete QR/manual joining or retire organizer pre-add.
+
 ## Phase 3: Frictionless Joining and Richer Play
 
 Joining and recovery:

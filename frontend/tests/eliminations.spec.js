@@ -1,16 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("assigned target only, mutual confirmation via MQTT, decline, transfer, reconnect, and final survivor", async ({ browser, request }, testInfo) => {
   const owner = await (await request.post("/api/games", { data: { name: `Eliminations ${Date.now()}` } })).json();
   const base = `/api/games/${owner.game.id}`;
   const auth = a => ({ Authorization: `Bearer ${a.token}` });
   const headers = auth(owner);
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob", "Charlie"] } })).json();
+  const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five"] } });
-  const players = [];
-  for (const p of roster.players) players.push(await (await request.post("/api/access", {
-    data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-  })).json());
+  const players = roster.players.map(player => player.admission);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const killer = players[0];
