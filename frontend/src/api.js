@@ -57,6 +57,8 @@ export async function request(
       data.error || "Unable to reach the game service. Please try again.",
     );
     error.status = response.status;
+    error.code = data.code;
+    if (data.code === "registration_incomplete") error.recoveryCode = data.recoveryCode;
     throw error;
   }
   return data;
