@@ -18,6 +18,7 @@ async function openOrganizer(page, owner) {
     ]));
   }, owner);
   await page.goto(`/#/organizer/${owner.game.id}`);
+  await page.reload(); // Hash navigation alone keeps the app's in-memory admission list.
   await expect(page.getByRole("region", { name: "Invite players" })).toBeVisible();
 }
 
@@ -78,6 +79,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
       await expect(player.getByLabel("Lobby code", { exact: true })).toHaveValue(owner.game.invitationCode);
       await player.getByLabel("Display name", { exact: true }).fill(`QR player ${viewport.width}`);
       await player.getByRole("button", { name: "Join game", exact: true }).click();
+      await expect(player.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
+      await player.getByRole("button", { name: "Continue to game", exact: true }).click();
       await expect(player.getByText(`Playing as QR player ${viewport.width}`, { exact: true })).toBeVisible();
       const row = page.getByRole("row").filter({ hasText: `QR player ${viewport.width}` });
       await expect(row.getByRole("button", { name: "Reset code", exact: true })).toBeVisible();
