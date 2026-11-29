@@ -37,6 +37,8 @@ If any of those host ports already have something else running locally, override
 
 Devices on the same network can open `http://<your-computer-LAN-IP>:3000`. On Windows, use `ipconfig` to find the IPv4 address of your Wi-Fi or Ethernet adapter. API requests and MQTT connections go through the frontend automatically. If Windows Firewall blocks access, allow inbound TCP port 3000 from `LocalSubnet` on the active network profile. This configuration is for development on a trusted network.
 
+For a lobby QR that phones can open, first open the organizer desk at `http://<your-computer-LAN-IP>:<FRONTEND_PORT>`. Its **Invite players** panel offers one shared QR, join link and lobby code. Invitations use that page's actual origin and configured port: a QR created at `localhost` points phones at themselves. Keep phones on the same network. Share only the public lobby invitation; private recovery and organizer management codes never belong in the QR or link. Clipboard access may be unavailable over a LAN HTTP address; the readable link and lobby code can still be selected and copied manually.
+
 ```sh
 make logs
 make down

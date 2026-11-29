@@ -6,6 +6,7 @@ import { CopyButton } from "./common";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { RosterPhotoControls } from "./PhotoUpload";
 import { teamStartBlocker } from "./Teams";
+import { LobbyInvite } from "./LobbyInvite";
 
 export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const [issued, setIssued] = useState([]);
@@ -45,6 +46,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   }
   return (
     <>
+      {lobby && <LobbyInvite invitationCode={game.invitationCode} />}
       <div className="section-heading">
         <div>
           <h2>Player roster</h2>
