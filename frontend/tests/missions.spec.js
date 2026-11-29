@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("selected presets mix with custom missions, retry safely, persist and stay private", async ({ page, request, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -94,15 +95,8 @@ test("selected presets mix with custom missions, retry safely, persist and stay 
   expect(original.missions).toHaveLength(4);
   expect(original.missions.find((m) => m.text.includes("selfie")).enabled).toBe(false);
 
-  const rosterResponse = await request.post(`${base}/players`, { headers, data: { names: ["Preset Alice", "Preset Bob"] } });
-  expect(rosterResponse.ok()).toBe(true);
-  const roster = await rosterResponse.json();
-  const players = [];
-  for (const entry of roster.players) {
-    const login = await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: entry.code, role: "player" } });
-    expect(login.ok()).toBe(true);
-    players.push(await login.json());
-  }
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Preset Alice", "Preset Bob"]);
+  const players = joined.map(player => player.admission);
   expect(players[0].game.missions).toBeUndefined();
   const playerHeaders = { Authorization: `Bearer ${players[0].token}` };
   expect((await request.post(`${base}/missions`, { headers: playerHeaders, data: { texts: ["Make your assigned victim laugh."] } })).status()).toBe(403);
@@ -194,11 +188,8 @@ test("batch lobby missions, disable and re-enable, recover a failed batch, and l
   const view = await (await request.get(base, { headers })).json();
   expect(view.missions.filter((m) => !m.enabled).map((m) => m.text)).toEqual(["Say pineapple."]);
   const missionID = view.missions[0].id;
-  const roster = await (await request.post(`${base}/players`, { headers, data: { names: ["Alice", "Bob"] } })).json();
-  const player = await (await request.post("/api/access", { data: {
-    invitationCode: owner.game.invitationCode, code: roster.players[0].code, role: "player",
-  } })).json();
-  await request.post("/api/access", { data: { invitationCode: owner.game.invitationCode, code: roster.players[1].code, role: "player" } });
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob"]);
+  const player = joined[0].admission;
   expect(player.game.missions).toBeUndefined();
   const playerHeaders = { Authorization: `Bearer ${player.token}` };
   expect((await request.post(`${base}/missions`, { headers: playerHeaders, data: { texts: ["Forbidden"] } })).status()).toBe(403);

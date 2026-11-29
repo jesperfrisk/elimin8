@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { fitGrid, initials, avatarHue, statusLabel, TILE_ASPECT } from "../src/boardLayout.js";
 
 // ---- Pure layout helpers: no browser and no backend needed. ----
@@ -66,12 +67,9 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
   const id = owner.game.id;
   const base = `/api/games/${id}`;
   const auth = a => ({ Authorization: `Bearer ${a.token}` });
-  const roster = await (await request.post(`${base}/players`, { headers: auth(owner), data: { names: ["Alice", "Bob", "Charlie", "Dana"] } })).json();
   await request.post(`${base}/missions`, { headers: auth(owner), data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
-  const players = [];
-  for (const p of roster.players) players.push(await (await request.post("/api/access", {
-    data: { invitationCode: owner.game.invitationCode, code: p.code, role: "player" },
-  })).json());
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]);
+  const players = joined.map(player => player.admission);
 
   // A fresh browser context: no stored access, no cookies, no login.
   const context = await browser.newContext();
@@ -147,12 +145,19 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
       })).toBe(true);
     }
 
-    // Privacy: the board only ever called the public endpoint, with no credentials,
-    // and never touched a private game route or the player/organizer APIs.
+    // Privacy: only this game's public board and ended-game recap, the exact
+    // intentional 404 probe above, and anonymous MQTT may be requested.
+    // No private game route or player/organizer API is allowed.
+    const publicPaths = new Set([
+      `/api/board/${id}`,
+      `/api/board/${id}/recap`,
+      "/api/board/does-not-exist",
+      "/api/mqtt",
+    ]);
     const boardCalls = requests.filter(r => r.url.startsWith("/api/"));
     expect(boardCalls.length).toBeGreaterThan(0);
     for (const call of boardCalls) {
-      expect(call.url).toMatch(/^\/api\/(board\/[^/]+|mqtt)$/);
+      expect(publicPaths.has(call.url)).toBe(true);
       expect(call.auth).toBe(false);
     }
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));

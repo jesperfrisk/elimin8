@@ -28,6 +28,8 @@ All 16 MVP capabilities are implemented on `dev`. The evidence below maps each
 checkbox to the merged implementation and regression coverage; completion does
 not mean every deployment has been refreshed or every follow-up is resolved.
 
+Joining fixture preparation (#94) adds regression coverage: remaining real browser setups use self-join and the lifecycle covers manual entry; synthetic board/photo/recap tests are unchanged. This does not complete Phase 3 joining or retire organizer pre-add; its named historical excluded-player case remains until #95.
+
 | Capability | Implementation | Verification |
 | --- | --- | --- |
 | Create games | [Lifecycle service](backend/internal/services/lifecycle.go) | `TestLifecycleAndPrivacy` in [games tests](backend/internal/services/games_test.go) |

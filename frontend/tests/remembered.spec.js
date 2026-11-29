@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { nextRenewalDelay, sessionFailure, RENEW_LEAD_MS, MIN_RENEW_DELAY_MS } from "../src/rememberedGames.js";
 
 // ---- Pure logic: no browser, no backend. ----
@@ -33,8 +34,10 @@ const auth = (token) => ({ Authorization: `Bearer ${token}` });
 async function createGame(request, names) {
   const owner = await (await request.post("/api/games", { data: { name: `Remember ${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } })).json();
   const base = `/api/games/${owner.game.id}`;
-  const roster = await (await request.post(`${base}/players`, { headers: auth(owner.token), data: { names } })).json();
-  return { owner, id: owner.game.id, name: owner.game.name, invitation: owner.game.invitationCode, base, players: roster.players };
+  const joined = await selfJoinPlayers(request, owner.game.invitationCode, names);
+  // Keep the recovery scenarios unchanged: `code` is the self-join recovery code.
+  const players = joined.map(({ id, name, recoveryCode }) => ({ id, name, code: recoveryCode }));
+  return { owner, id: owner.game.id, name: owner.game.name, invitation: owner.game.invitationCode, base, players };
 }
 
 // A real code login in the browser: this is what sets the HttpOnly remember cookie.

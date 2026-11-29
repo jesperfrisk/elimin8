@@ -118,6 +118,8 @@ Notable changes and the reasoning behind them. Format loosely follows
   hashing across many clients. 429 and `Retry-After` are unchanged.
   `compose.yaml` trusts the private Docker ranges by default.
 
+- Browser fixture preparation (#94): remaining real player setups use the shared self-join helper, and the game lifecycle exercises manual player registration. Synthetic board/photo/recap views and all recovery/privacy assertions remain; one named legacy excluded-invitee fixture awaits #95.
+
 ### Added
 
 
