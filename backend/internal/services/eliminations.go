@@ -7,10 +7,15 @@ import (
 	"github.com/jesperfrisk/elimin8/backend/internal/models"
 )
 
+// stillPlaying reports whether a participant is neither eliminated nor withdrawn.
+func stillPlaying(p *models.Player) bool {
+	return p.Included && p.EliminatedAt == nil && p.WithdrawnAt == nil
+}
+
 func livingPlayer(g *models.Game, id string) *models.Player {
 	for i := range g.Players {
 		p := &g.Players[i]
-		if p.ID == id && p.Included && p.EliminatedAt == nil {
+		if p.ID == id && stillPlaying(p) {
 			return p
 		}
 	}
@@ -30,6 +35,9 @@ func (s *GameService) ReportElimination(ctx context.Context, a models.Access, vi
 	}
 	claim := models.Elimination{ID: id, KillerID: a.PlayerID, VictimID: victimID, Status: "pending", CreatedAt: time.Now().UTC()}
 	_, err = s.mutate(ctx, a.GameID, func(g *models.Game) error {
+		if err := s.revalidatePlayer(ctx, g, a); err != nil {
+			return err
+		}
 		killer := livingPlayer(g, a.PlayerID)
 		if g.Status != "active" || killer == nil || livingPlayer(g, victimID) == nil || killer.VictimID != victimID {
 			return ErrElimination
@@ -50,6 +58,9 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 		return ErrForbidden
 	}
 	_, err := s.mutate(ctx, a.GameID, func(g *models.Game) error {
+		if err := s.revalidatePlayer(ctx, g, a); err != nil {
+			return err
+		}
 		for i := range g.Eliminations {
 			claim := &g.Eliminations[i]
 			if claim.ID != id {
@@ -70,7 +81,7 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 			if !accept {
 				return nil
 			}
-			claim.Status = "accepted"
+			claim.Status, claim.Mission = "accepted", killer.Mission
 			transferElimination(g, killer, victim, now)
 			cancelEliminations(g, now)
 			return nil
@@ -83,25 +94,24 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 func transferElimination(g *models.Game, killer, victim *models.Player, now time.Time) {
 	// Removing the assigned target preserves the circle for all survivors.
 	killer.VictimID, killer.Mission = victim.VictimID, victim.Mission
+	recordKill(killer)
 	victim.EliminatedAt = &now
 	victim.VictimID, victim.Mission = "", ""
-	remaining := 0
-	for _, p := range g.Players {
-		if p.Included && p.EliminatedAt == nil {
-			remaining++
-		}
-	}
-	if remaining == 1 {
-		killer.VictimID, killer.Mission = "", ""
-		g.Status, g.EndedAt, g.WinnerID = "ended", &now, killer.ID
-	}
+	settleAfterTransfer(g, now)
 }
 
-// Claims survive reconnects but cannot be acted on once a participant is out.
+// Claims survive reconnects but cannot be acted on once a participant is out or
+// the killer's assignment moved to someone else (team-circle repair can change
+// a living hunter's target). A stale pending claim would otherwise block the
+// killer from reporting the new target.
 func cancelEliminations(g *models.Game, now time.Time) {
 	for i := range g.Eliminations {
 		claim := &g.Eliminations[i]
-		if claim.Status == "pending" && (g.Status != "active" || livingPlayer(g, claim.KillerID) == nil || livingPlayer(g, claim.VictimID) == nil) {
+		if claim.Status != "pending" {
+			continue
+		}
+		killer, victim := livingPlayer(g, claim.KillerID), livingPlayer(g, claim.VictimID)
+		if g.Status != "active" || killer == nil || victim == nil || killer.VictimID != claim.VictimID {
 			claim.Status, claim.ResolvedAt = "cancelled", &now
 		}
 	}

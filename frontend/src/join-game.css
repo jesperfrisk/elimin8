@@ -1,0 +1,5 @@
+.join-game { margin-bottom: 1.5rem; }
+.join-game .join-recovery-code { display: block; overflow-wrap: anywhere; color: var(--accent); font-size: 1.6rem; margin: 1.5rem 0; }
+.join-game .join-remembered { min-width: 0; }
+.join-game .actions > button { max-width: 100%; white-space: normal; }
+.join-game .alert { overflow-wrap: anywhere; }

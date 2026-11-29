@@ -1,0 +1,40 @@
+.lobby-invite {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.lobby-invite-qr {
+  flex: 0 0 220px;
+  width: 220px;
+  max-width: 100%;
+}
+.lobby-invite-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: white;
+  border-radius: 4px;
+  shape-rendering: crispEdges;
+}
+.lobby-invite-details {
+  min-width: 0;
+}
+.lobby-invite-link,
+.lobby-invite-code code {
+  overflow-wrap: anywhere;
+}
+.lobby-invite-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+}
+@media (max-width: 620px) {
+  .lobby-invite {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lobby-invite-qr {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+}

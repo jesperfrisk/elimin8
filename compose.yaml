@@ -14,16 +14,70 @@ services:
       retries: 12
       start_period: 10s
 
+  rustfs:
+    image: rustfs/rustfs:1.0.0-beta.9
+    environment:
+      RUSTFS_ACCESS_KEY: "${PHOTO_STORAGE_ACCESS_KEY:?Set PHOTO_STORAGE_ACCESS_KEY in .env}"
+      RUSTFS_SECRET_KEY: "${PHOTO_STORAGE_SECRET_KEY:?Set PHOTO_STORAGE_SECRET_KEY in .env}"
+      RUSTFS_ADDRESS: ":9000"
+      # Built-in web console for inspecting buckets/objects in local dev.
+      # Loopback only; log in with the photo storage access/secret key.
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    command: ["/data"]
+    ports:
+      - "127.0.0.1:${PHOTO_STORAGE_PORT:-9000}:9000"
+      - "127.0.0.1:${PHOTO_STORAGE_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # Local MongoDB web UI. Loopback only and behind basic auth: it can read and
+  # write every game and credential record, so never expose it beyond localhost.
+  mongo-express:
+    image: mongo-express:1.0.2-20-alpine3.19
+    environment:
+      ME_CONFIG_MONGODB_URL: "mongodb://mongodb:27017"
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: "${MONGO_UI_USERNAME:?Set MONGO_UI_USERNAME in .env}"
+      ME_CONFIG_BASICAUTH_PASSWORD: "${MONGO_UI_PASSWORD:?Set MONGO_UI_PASSWORD in .env}"
+    ports:
+      - "127.0.0.1:${MONGO_UI_PORT:-8081}:8081"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        # Set by `make up`/`make build`; "unknown" for a bare `docker compose build`.
+        BUILD_REVISION: "${BUILD_REVISION:-unknown}"
     environment:
       HTTP_ADDR: ":8080"
       MONGODB_URI: "mongodb://mongodb:27017"
       MONGODB_DATABASE: "elimin8"
+      # Peers whose X-Forwarded-For is believed: the Nginx container on the
+      # Compose network (Docker's default private ranges). See backend/README.md.
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}"
+      PHOTO_RETENTION_HOURS: "${PHOTO_RETENTION_HOURS:-24}"
+      PHOTO_STORAGE_ENDPOINT: "http://rustfs:9000"
+      PHOTO_STORAGE_PROVIDER: "rustfs"
+      PHOTO_STORAGE_REGION: "${PHOTO_STORAGE_REGION:-us-east-1}"
+      PHOTO_STORAGE_BUCKET: "${PHOTO_STORAGE_BUCKET:-elimin8-photos}"
+      PHOTO_STORAGE_ACCESS_KEY: "${PHOTO_STORAGE_ACCESS_KEY:?Set PHOTO_STORAGE_ACCESS_KEY in .env}"
+      PHOTO_STORAGE_SECRET_KEY: "${PHOTO_STORAGE_SECRET_KEY:?Set PHOTO_STORAGE_SECRET_KEY in .env}"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
       mongodb:
+        condition: service_healthy
+      rustfs:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health/ready"]
@@ -48,3 +102,4 @@ services:
 
 volumes:
   mongodb_data:
+  rustfs_data:

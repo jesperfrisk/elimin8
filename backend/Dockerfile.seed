@@ -1,0 +1,13 @@
+# Explicit development tooling only; the production API image is unchanged.
+FROM golang:1.27-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/seed/ ./cmd/seed/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /seed ./cmd/seed
+
+FROM alpine:3
+RUN apk add --no-cache ca-certificates
+COPY --from=build /seed /usr/local/bin/seed
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/seed"]

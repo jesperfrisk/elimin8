@@ -5,8 +5,8 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -23,24 +23,30 @@ type GameController struct {
 	service  *services.GameService
 	mu       sync.Mutex
 	attempts map[string]attemptWindow
+	limit    int // attempts per client address and endpoint each minute
+	trusted  []netip.Prefix
 }
 
 func NewGameController(s *services.GameService) *GameController {
-	return &GameController{service: s, attempts: map[string]attemptWindow{}}
+	return &GameController{service: s, attempts: map[string]attemptWindow{}, limit: DefaultLoginRateLimit}
 }
 
+// Register wires every domain's routes. To add a domain, create
+// <domain>.go with a register<Domain>(mux) method and add one line here.
 func (c *GameController) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/games", c.create)
-	mux.HandleFunc("POST /api/access", c.login)
-	mux.HandleFunc("GET /api/games/{id}", c.get)
-	mux.HandleFunc("POST /api/games/{id}/players", c.addPlayers)
-	mux.HandleFunc("POST /api/games/{id}/players/{player}/code", c.resetCode)
-	mux.HandleFunc("POST /api/games/{id}/start", c.transition)
-	mux.HandleFunc("POST /api/games/{id}/end", c.transition)
-	mux.HandleFunc("POST /api/games/{id}/missions", c.addMissions)
-	mux.HandleFunc("PATCH /api/games/{id}/missions/{mission}", c.setMissionEnabled)
-	mux.HandleFunc("POST /api/games/{id}/eliminations", c.reportElimination)
-	mux.HandleFunc("POST /api/games/{id}/eliminations/{claim}/response", c.respondElimination)
+	c.registerLifecycle(mux)
+	c.registerPlayerSessions(mux)
+	c.registerPlayers(mux)
+	c.registerMissions(mux)
+	c.registerEliminations(mux)
+	c.registerTeams(mux)
+	c.registerWithdrawals(mux)
+	c.registerJoin(mux)
+	c.registerTimer(mux)
+	c.registerKillBoard(mux)
+	c.registerResults(mux)
+	c.registerBoard(mux)
+	c.registerRecap(mux)
 }
 
 func gameJSON(w http.ResponseWriter, status int, v any) {
@@ -63,7 +69,7 @@ func gameError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrForbidden):
 		status = 403
 		message = err.Error()
-	case errors.Is(err, services.ErrNotFound):
+	case errors.Is(err, services.ErrNotFound), errors.Is(err, services.ErrNoResult):
 		status = 404
 		message = err.Error()
 	case errors.Is(err, services.ErrTooFewPlayers):
@@ -81,7 +87,10 @@ func gameError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrConflict):
 		status = 409
 		message = "The game changed while you were working. Refresh the game and try again."
-	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination):
+	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady):
+		status = 409
+		message = err.Error()
+	case errors.Is(err, services.ErrTeamSetup), errors.Is(err, services.ErrNoValidAssignment):
 		status = 409
 		message = err.Error()
 	case errors.Is(err, services.ErrLobbyClosed):
@@ -108,13 +117,19 @@ func decodeGame(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// Bound both expensive code hashing and anonymous game creation. RemoteAddr is
-// deliberately not replaced with untrusted forwarding headers.
-func (c *GameController) allow(r *http.Request) bool {
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	key := host + ":" + r.URL.Path
+// Bound both expensive code hashing and anonymous game creation per client
+// address (see clientAddress for trusted-proxy handling) plus an aggregate cap.
+func (c *GameController) allow(r *http.Request) bool { return c.allowN(r, r.URL.Path, 0) }
+
+// allowN is allow with an explicit bucket name and per-minute limit.
+func (c *GameController) allowN(r *http.Request, bucket string, limit int) bool {
+	host := c.clientAddress(r)
+	key := host + ":" + bucket
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if limit == 0 {
+		limit = c.limit
+	}
 	now := time.Now()
 	for k, v := range c.attempts {
 		if now.After(v.until) {
@@ -125,13 +140,28 @@ func (c *GameController) allow(r *http.Request) bool {
 	if v.until.IsZero() {
 		v.until = now.Add(time.Minute)
 	}
-	if v.count >= 30 || len(c.attempts) >= 10000 {
+	if v.count >= limit || len(c.attempts) >= 10000 {
 		return false
 	}
+	// Bounded aggregate safeguard per endpoint across all clients, so many
+	// spread-out addresses cannot drive unlimited code hashing.
+	aggKey := "*:" + bucket
+	agg := c.attempts[aggKey]
+	if agg.until.IsZero() {
+		agg.until = now.Add(time.Minute)
+	}
+	if agg.count >= AggregateRateLimit {
+		return false
+	}
+	agg.count++
+	c.attempts[aggKey] = agg
 	v.count++
 	c.attempts[key] = v
 	return true
 }
+
+// AggregateRateLimit caps attempts per endpoint per minute across all clients.
+const AggregateRateLimit = 600
 
 func (c *GameController) limited(w http.ResponseWriter, r *http.Request) bool {
 	if c.allow(r) {
@@ -141,46 +171,6 @@ func (c *GameController) limited(w http.ResponseWriter, r *http.Request) bool {
 	gameJSON(w, 429, map[string]string{"error": "Too many attempts. Wait a minute and try again."})
 	return true
 }
-
-func (c *GameController) create(w http.ResponseWriter, r *http.Request) {
-	if c.limited(w, r) {
-		return
-	}
-	var in struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	}
-	if !decodeGame(w, r, &in) {
-		return
-	}
-	a, err := c.service.Create(r.Context(), in.Name, in.Description)
-	if err != nil {
-		gameError(w, err)
-		return
-	}
-	gameJSON(w, 201, a)
-}
-
-func (c *GameController) login(w http.ResponseWriter, r *http.Request) {
-	if c.limited(w, r) {
-		return
-	}
-	var in struct {
-		InvitationCode string `json:"invitationCode"`
-		Code           string `json:"code"`
-		Role           string `json:"role"`
-	}
-	if !decodeGame(w, r, &in) {
-		return
-	}
-	a, err := c.service.Login(r.Context(), in.InvitationCode, in.Code, in.Role)
-	if err != nil {
-		gameError(w, err)
-		return
-	}
-	gameJSON(w, 200, a)
-}
-
 func (c *GameController) authorized(w http.ResponseWriter, r *http.Request) (models.Access, *models.Game, bool) {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	a, g, err := c.service.Authorize(r.Context(), token)
@@ -195,55 +185,16 @@ func (c *GameController) authorized(w http.ResponseWriter, r *http.Request) (mod
 	return a, g, true
 }
 
-func (c *GameController) get(w http.ResponseWriter, r *http.Request) {
-	a, g, ok := c.authorized(w, r)
-	if !ok {
-		return
-	}
-	gameJSON(w, 200, services.View(g, a))
-}
+// DefaultLoginRateLimit is the protected per-minute attempt allowance.
+const DefaultLoginRateLimit = 30
 
-func (c *GameController) addPlayers(w http.ResponseWriter, r *http.Request) {
-	a, _, ok := c.authorized(w, r)
-	if !ok {
+// SetRateLimit overrides the per-minute attempt allowance, for isolated test
+// stacks. Values outside [1, 600] are ignored so the limiter stays bounded.
+func (c *GameController) SetRateLimit(perMinute int) {
+	if perMinute < 1 || perMinute > 600 {
 		return
 	}
-	var in struct {
-		Names []string `json:"names"`
-	}
-	if !decodeGame(w, r, &in) {
-		return
-	}
-	issued, err := c.service.AddPlayers(r.Context(), a, in.Names)
-	if err != nil {
-		gameError(w, err)
-		return
-	}
-	gameJSON(w, 201, map[string]any{"players": issued})
-}
-
-func (c *GameController) resetCode(w http.ResponseWriter, r *http.Request) {
-	a, _, ok := c.authorized(w, r)
-	if !ok {
-		return
-	}
-	issued, err := c.service.ResetCode(r.Context(), a, r.PathValue("player"))
-	if err != nil {
-		gameError(w, err)
-		return
-	}
-	gameJSON(w, 200, issued)
-}
-
-func (c *GameController) transition(w http.ResponseWriter, r *http.Request) {
-	a, _, ok := c.authorized(w, r)
-	if !ok {
-		return
-	}
-	action := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
-	if err := c.service.Transition(r.Context(), a, action); err != nil {
-		gameError(w, err)
-		return
-	}
-	gameJSON(w, 200, map[string]string{"status": "ok"})
+	c.mu.Lock()
+	c.limit = perMinute
+	c.mu.Unlock()
 }

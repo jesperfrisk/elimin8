@@ -1,0 +1,115 @@
+# Roadmap 🗺️
+
+Planned and completed work for Elimin8. See the [README](README.md) for game
+rules and the [CHANGELOG](CHANGELOG.md) for what has shipped.
+
+## Phase 1: MVP
+
+- [x] Create games
+- [x] Join games using invitation codes
+- [x] Configure teams manually or randomly
+- [x] Configure missions
+- [x] Randomly assign private missions, exhausting enabled entries before reuse
+- [x] Assign private victims in one circle without self-targets
+- [x] Generate team-safe victim assignments
+- [x] Reveal private assignments when games start
+- [x] Implement mutual elimination confirmation
+- [x] Transfer victims and missions automatically
+- [x] Support confirmed player withdrawals
+- [x] Create privacy-safe Kill Board
+- [x] Track kills privately
+- [x] Support optional game timers
+- [x] Detect individual and team winners
+- [x] Calculate game results
+
+### Phase 1 implementation and verification
+
+All 16 MVP capabilities are implemented on `dev`. The evidence below maps each
+checkbox to the merged implementation and regression coverage; completion does
+not mean every deployment has been refreshed or every follow-up is resolved.
+
+Joining fixture preparation (#94) moved the remaining ordinary browser setups to self-join and exercised manual entry. Retirement (#95) moves its historical excluded-player assertions into explicit repository-persisted controller fixtures; synthetic board/photo/recap tests remain unchanged.
+
+| Capability | Implementation | Verification |
+| --- | --- | --- |
+| Create games | [Lifecycle service](backend/internal/services/lifecycle.go) | `TestLifecycleAndPrivacy` in [games tests](backend/internal/services/games_test.go) |
+| Join with invitation codes | [Lifecycle service](backend/internal/services/lifecycle.go) | Lifecycle, private-code reset and concurrent join/start tests in [games tests](backend/internal/services/games_test.go) |
+| Manual/random teams | [Team service](backend/internal/services/teams.go) | `TestTeamsManualRandomAndStartValidation` in [team tests](backend/internal/services/teams_test.go) |
+| Configure missions | [Mission service](backend/internal/services/missions.go) | Persistence, privacy, validation and retry tests in [mission tests](backend/internal/services/missions_test.go) |
+| Exhaust enabled missions before reuse | [Mission assignment](backend/internal/services/missions.go) | [Assignment tests](backend/internal/services/mission_assignment_test.go) |
+| Single private victim circle | [Victim assignment](backend/internal/services/victims.go) | `TestVictimsFormOneCircleOfJoinedPlayers` in [victim tests](backend/internal/services/victims_test.go) |
+| Team-safe assignment | [Victim assignment](backend/internal/services/victims.go) | [Team-circle tests](backend/internal/services/victims_team_test.go) and [transfer audit](backend/internal/services/team_victim_audit_test.go) |
+| Reveal assignments at start | [Role-scoped views](backend/internal/services/views.go) | [Mission lifecycle](backend/internal/services/mission_lifecycle_test.go) and [victim lifecycle](backend/internal/services/victim_lifecycle_test.go) tests |
+| Mutual elimination confirmation | [Elimination service](backend/internal/services/eliminations.go) | [Confirmation, decline, concurrency and privacy tests](backend/internal/services/eliminations_test.go) |
+| Automatic victim/mission transfer | [Elimination service](backend/internal/services/eliminations.go) | Circle/transfer tests in [elimination tests](backend/internal/services/eliminations_test.go) and [team audit](backend/internal/services/team_victim_audit_test.go) |
+| Confirmed withdrawals | [PR #28](https://github.com/jesperfrisk/elimin8/pull/28) | [Withdrawal tests](backend/internal/services/withdrawals_test.go), including transfers without a kill and concurrent confirmations |
+| Privacy-safe Kill Board | [PR #30](https://github.com/jesperfrisk/elimin8/pull/30) | [Exact-field, ordering and inclusion tests](backend/internal/services/killboard_test.go) |
+| Private confirmed kills | [PR #24](https://github.com/jesperfrisk/elimin8/pull/24) | [Kill tests](backend/internal/services/kills_test.go), including `TestKillCountsNeverInAnyAPIResponse` |
+| Optional timers | [Timer service](backend/internal/services/timer.go) | [Timer tests](backend/internal/services/timer_test.go) and [browser timer test](frontend/tests/timer.spec.js) |
+| Individual/team winners | [PR #31](https://github.com/jesperfrisk/elimin8/pull/31), corrected by [PR #61](https://github.com/jesperfrisk/elimin8/pull/61) | [Winner tests](backend/internal/services/winners_test.go), including singleton-team elimination and withdrawal |
+| Final results | [PR #33](https://github.com/jesperfrisk/elimin8/pull/33) | [Results tests](backend/internal/services/results_test.go), including ties, immutability and no mid-game kill counts |
+
+The acceptance follow-ups are resolved: [#43](https://github.com/jesperfrisk/elimin8/issues/43)
+fixed persisted timer/team clearing ([PR #60](https://github.com/jesperfrisk/elimin8/pull/60));
+[#44](https://github.com/jesperfrisk/elimin8/issues/44) fixed singleton-team winner identity
+([PR #61](https://github.com/jesperfrisk/elimin8/pull/61)); and
+[#45](https://github.com/jesperfrisk/elimin8/issues/45) isolated browser-fixture login limits
+([PR #64](https://github.com/jesperfrisk/elimin8/pull/64)). The
+[#45 completion report](https://github.com/jesperfrisk/elimin8/issues/45#issuecomment-7215488952)
+records two consecutive full Playwright runs passing 18/18 after the fixes.
+That is recorded validation evidence, not a new test run by this documentation audit.
+
+[#52](https://github.com/jesperfrisk/elimin8/issues/52) is also resolved by
+[PR #66](https://github.com/jesperfrisk/elimin8/pull/66): normal runtime login
+limits use validated client addresses behind configured trusted proxies, with
+a bounded aggregate safeguard. This is separate from #45's test-only allowance;
+the deployed proxy configuration still needs a live-stack check, as noted in
+the [backend documentation](backend/README.md).
+
+[#35](https://github.com/jesperfrisk/elimin8/issues/35) remains open to refresh
+and identify the affected stale local runtime. It is not a missing Phase 1
+feature. Phase 2/3 work below retains its existing scope.
+
+## Phase 2: Improved Experience
+
+- [x] Live game dashboard (public board API #36, board UI #39, elimination moment #40 and photos on tiles #41)
+- [x] Advanced post-game statistics (recap API #38/#85, recap UI #42)
+
+Joining fixture preparation (#93) moved seven core gameplay specs to self-join. Retirement (#95) moves the historical unjoined-player coverage into repository-persisted controller fixtures, preserving exclusion, assignment privacy and legacy code recovery without a production creation endpoint.
+
+## Phase 3: Frictionless Joining and Richer Play
+
+Joining and recovery:
+
+- [x] One shared QR code per lobby (replaces per-player QR invitations): players scan it, enter their name, and press **Join** (backend #72; manual entry/shared route #91; organizer QR/link/code #92; organizer pre-add API/UI retired in #95 with legacy stored-player recovery and organizer code reset preserved)
+- [x] Persistent cookie holding the player's unique ID, so they stay signed in as the same player (credential storage/issuance #82, session exchange/revocation #83, browser restoration, renewal and sign-out #84; parent #71)
+- [x] Cookie-loss recovery: players can re-enter their unique code to reclaim their player and have the cookie set again (code login issues the remembered cookie in #82, session endpoints in #83, recovery form in #84; shared QR/manual self-join and pre-add retirement are delivered in #91/#92/#95)
+
+Organizer invitation display (#92) delivers one shared lobby QR, public join link and readable/copyable code, using player entry #91. Retirement (#95) completes the joining slice by removing organizer pre-add and private invitations while keeping photo moderation and confirmed recovery-code reset.
+
+Eliminations and missions:
+
+- [x] Notify an eliminated player that they are out, who eliminated them, and how (the mission used); a persistent private in-app notice (`me.elimination`, #74), no push or OS notifications; the accept/decline step before elimination already exists
+- [x] Mission presets (e.g. make someone laugh, high five, cheers, selfie) selectable when configuring a lobby (#75)
+- [x] Dynamic targets and missions: only the *current* target can be eliminated, and a player's target and mission may change during play (verified in #107: existing inheritance and team-circle repair, with no additional reassignment mechanic)
+
+Dynamic-assignment evidence (#107):
+
+- Current-target enforcement: `TestEliminationOnlyAssignedTargetAndPreservesCircle` and `TestEliminationCannotAcceptLegacyNonTargetClaim` in [eliminations_test.go](backend/internal/services/eliminations_test.go). `TestRepairRejectsFormerLivingTargetWithoutMutation` in [eliminations_dynamic_test.go](backend/internal/services/eliminations_dynamic_test.go) also rejects a formerly valid, still-living target after elimination- or withdrawal-triggered repair, without changing state or sending an update.
+- Target and mission inheritance: `TestEliminationDeclinePrivacyAndReconnect` in [eliminations_test.go](backend/internal/services/eliminations_test.go) and `TestWithdrawalTransfersAssignmentsWithoutAKill` in [withdrawals_test.go](backend/internal/services/withdrawals_test.go). The existing [elimination](frontend/tests/eliminations.spec.js) and [withdrawal](frontend/tests/withdrawal.spec.js) browser tests assert the new target and mission in player API responses and the live UI; elimination coverage also checks reload recovery.
+- Obsolete claims: `TestEliminationConcurrentResponsesAndStaleClaims` in [eliminations_test.go](backend/internal/services/eliminations_test.go), `TestWithdrawalCancelsPendingEliminationClaims` in [withdrawals_test.go](backend/internal/services/withdrawals_test.go), and `TestRepairCancelsReportsWhoseTargetChanged` in [eliminations_repair_test.go](backend/internal/services/eliminations_repair_test.go) cover cancelled claims and rejected acceptance after a participant leaves or assignments change. `TestRepairCancellationSurvivesConcurrentResponseRetry` in the repair tests covers optimistic-write retries.
+- Team-safe reassignment: `TestAuditTeammateVictims` in [team_victim_audit_test.go](backend/internal/services/team_victim_audit_test.go) checks starts and elimination/withdrawal transfers across team-size partitions, preserving one safe circle and matching player target projections.
+
+Media:
+
+- [x] Upload a photo/selfie per game and per temporary player account (backend #54, UI #41)
+- [x] Object storage (RustFS or another S3-compatible store) in the Docker Compose infrastructure
+- [x] Delete all uploaded images 24 hours after the game ends (configurable retention, `PHOTO_RETENTION_HOURS`; #37 / #55)
+
+Development seeder CLI (#96): ready individual and team examples, real API-only self-joining, private resumable checkpoints and confirmed-reset recovery are delivered. This is partial developer-experience delivery; automatic Docker-based `make dev` invocation is the separate #97 slice.
+
+Developer experience:
+
+- [x] `make dev`: seed realistic individual/team lobbies with joined players and missions (#96 CLI; #97 explicit Docker seeding after healthy Compose startup, reusable credential manifest, configured ports/project and matching reset override; #105 stack/URLs)
+- [x] Backend build revision at `GET /api/version` to spot stale Docker images (#98; diagnostic only, rebuild is still manual via `make up`)
+- [x] `make reset`: restore everything to a clean state (#76: removes this Compose project's MongoDB and RustFS volumes without reseeding)

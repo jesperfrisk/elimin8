@@ -3,6 +3,9 @@ package mongodb
 import (
 	"context"
 	"errors"
+	"reflect"
+	"strings"
+	"time"
 
 	"github.com/jesperfrisk/elimin8/backend/internal/models"
 	"github.com/jesperfrisk/elimin8/backend/internal/services"
@@ -11,10 +14,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-type GameRepository struct{ games, access *mongo.Collection }
+type GameRepository struct{ games, access, sessions *mongo.Collection }
 
 func NewGameRepository(db *mongo.Database) *GameRepository {
-	return &GameRepository{db.Collection("games"), db.Collection("game_access")}
+	return &GameRepository{games: db.Collection("games"), access: db.Collection("game_access"), sessions: db.Collection("player_sessions")}
 }
 
 func (r *GameRepository) EnsureIndexes(ctx context.Context) error {
@@ -23,7 +26,10 @@ func (r *GameRepository) EnsureIndexes(ctx context.Context) error {
 		return err
 	}
 	_, err = r.access.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)})
-	return err
+	if err != nil {
+		return err
+	}
+	return r.ensurePlayerSessionIndexes(ctx)
 }
 
 func mapError(err error) error {
@@ -53,22 +59,63 @@ func (r *GameRepository) ByCode(ctx context.Context, code string) (*models.Game,
 	return &g, mapError(err)
 }
 
-func (r *GameRepository) Save(ctx context.Context, g *models.Game, previous int64) error {
+// gameFieldNames lists every top-level BSON field of models.Game, so Save can
+// remove the optional ones the service has cleared.
+var gameFieldNames = func() []string {
+	t := reflect.TypeOf(models.Game{})
+	names := make([]string, 0, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("bson"), ",")
+		if name != "" && name != "-" {
+			names = append(names, name)
+		}
+	}
+	return names
+}()
+
+// saveUpdate builds the single-document update for Save. Optional fields use
+// BSON omitempty, so a cleared value is absent from the marshaled document and
+// a bare $set would leave the old value stored. Every top-level field that is
+// absent therefore gets an explicit $unset in the same atomic update.
+func saveUpdate(g *models.Game) (bson.M, error) {
 	data, err := bson.Marshal(g)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Leave room under MongoDB's 16 MiB document limit for future metadata.
 	if len(data) > 12*1024*1024 {
-		return services.ErrInvalid
+		return nil, services.ErrInvalid
 	}
 	var fields bson.M
 	if err = bson.Unmarshal(data, &fields); err != nil {
-		return err
+		return nil, err
 	}
+	// _id is immutable and publishedRevision belongs to the outbox (see
+	// Published), so neither is ever written or removed here.
 	delete(fields, "_id")
 	delete(fields, "publishedRevision")
-	result, err := r.games.UpdateOne(ctx, bson.M{"_id": g.ID, "revision": previous}, bson.M{"$set": fields})
+	update := bson.M{"$set": fields}
+	unset := bson.M{}
+	for _, name := range gameFieldNames {
+		if name == "_id" || name == "publishedRevision" {
+			continue
+		}
+		if _, ok := fields[name]; !ok {
+			unset[name] = ""
+		}
+	}
+	if len(unset) > 0 {
+		update["$unset"] = unset
+	}
+	return update, nil
+}
+
+func (r *GameRepository) Save(ctx context.Context, g *models.Game, previous int64) error {
+	update, err := saveUpdate(g)
+	if err != nil {
+		return err
+	}
+	result, err := r.games.UpdateOne(ctx, bson.M{"_id": g.ID, "revision": previous}, update)
 	if err != nil {
 		return mapError(err)
 	}
@@ -99,6 +146,25 @@ func (r *GameRepository) Pending(ctx context.Context) ([]models.Game, error) {
 	var games []models.Game
 	err = cursor.All(ctx, &games)
 	return games, err
+}
+
+func (r *GameRepository) DueTimers(ctx context.Context, now time.Time) ([]string, error) {
+	cursor, err := r.games.Find(ctx, bson.M{"status": "active", "timer.endsAt": bson.M{"$lte": now}}, options.Find().SetProjection(bson.M{"_id": 1}).SetLimit(100))
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+	var games []struct {
+		ID string `bson:"_id"`
+	}
+	if err = cursor.All(ctx, &games); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(games))
+	for i, g := range games {
+		ids[i] = g.ID
+	}
+	return ids, nil
 }
 
 func (r *GameRepository) Published(ctx context.Context, id string, revision int64) error {
