@@ -65,6 +65,11 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Fixed
 
+- Flaky board photo layout test (#103): the 2px tile shift in `photos.spec.js` came
+  from the Google web font swapping in late (`display=swap` makes the board header 1px
+  taller), not from photos. The test now blocks the web font so it keeps the fallback
+  font throughout, and keeps the exact no-shift check. Test-only change; the one-time
+  load shift for board viewers is unchanged.
 - Browser player logins through the Vite dev proxy failed with 403 (#84): the proxy's
   string shorthand sets `changeOrigin: true`, which rewrites the Host header, so the
   backend's same-origin check (added with remembered sessions) never matched. The proxy

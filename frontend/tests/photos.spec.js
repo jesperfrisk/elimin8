@@ -313,6 +313,11 @@ test("board: photos fill the tiles, fall back to initials, dim when eliminated, 
     if (route.request().url().endsWith("/EXPIRED")) return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     return route.fulfill({ contentType: "image/png", body: PNG });
   });
+  // The Google web font swaps in late (display=swap) and makes the header 1px
+  // taller, moving every tile ~2px whenever it lands. That load-time shift has
+  // nothing to do with photos, so keep the fallback font throughout; otherwise
+  // the layout checks below would race the font download (#103).
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
   await page.goto("/#/board/g1");
   const tile = (name) => page.locator(`.tile[aria-label^="${name},"]`);
   await expect(page.locator(".tile")).toHaveCount(4);
