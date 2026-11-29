@@ -333,3 +333,61 @@ Expired prefixes are checked again on later sweeps rather than permanently marke
 For the optional MongoDB pagination regression, set `MONGODB_TEST_URI` to an isolated local instance and run `go test ./internal/repositories/mongodb -run TestPhotoRetentionMongoDiscovery -count=1` from `backend/`. It creates and drops only a unique test database; normal `go test ./...` skips this integration test when the variable is unset.
 
 Both recap routes include `winners: [{ kind, id, name }]` from the authoritative final result (or the recorded legacy winner). Organizer-ended games return an empty array. Awards do not determine winners; zero-kill timer ties and team survival winners follow the same rules as final results. This field is available only after the game ends and contains no team membership or elimination relationships.
+## Explicit development seeder (#96)
+
+The `cmd/seed` CLI is opt-in. It never runs during API startup. It creates
+**Friday Coffee Crew** (individual) and **Weekend Garden Party** (two teams),
+each with four joined players and three enabled missions, and leaves both ready
+to start. It uses the ordinary HTTP game, self-join, mission and team APIs;
+there is no database bypass or dependency on organizer pre-add.
+
+With Go 1.27+, from `backend/` against an already-running local stack:
+
+```sh
+go run ./cmd/seed --api-url http://localhost:8080 \
+  --web-url http://localhost:3000 --manifest ../.dev-seed.json
+```
+
+Use your configured host ports. `--api-url` is the reachable API origin;
+`--web-url` is the browser origin used in printed links. Both accept only
+HTTP(S) origins without credentials, paths, queries or fragments. Defaults are
+`http://localhost:8080`, `http://localhost:3000` and `.dev-seed.json` relative to
+the command's current directory. The `make dev` Docker wrapper is a separate
+#97 slice. It passes the repository-root `SEED_MANIFEST` explicitly, so its
+default matches `make reset`.
+
+The printed join, organizer and board links contain no private credentials.
+Open the manifest locally to find each organizer management code and each
+player recovery code; the organizer route asks for that management code when
+there is no existing admission. The manifest contains live private credentials:
+it is written with mode `0600`, with the operating system's normal permission
+limitations on Windows. The default repository-root artifact and its `.lock`
+sibling are gitignored; ensure any custom manifest path is ignored too. Do not
+paste its contents into logs or commits.
+
+Repeated runs validate and reuse the same games, players and missions. Expired
+admissions are recovered using their recorded codes. An absent game is replaced
+only after the public board confirms `404`, which handles a database reset;
+an invalid credential alone never triggers replacement. Unrelated games and
+photos are never deleted. Started/ended examples, changed saved player identities,
+and unexpected team layouts are preserved and reported rather than silently replaced.
+
+Each non-idempotent operation records intent before sending HTTP. Completed
+steps are checkpointed by syncing a private same-directory temporary file and
+atomically replacing the manifest. Ordinary failures and `SIGINT`/`SIGTERM`
+release the exclusive `<manifest>.lock`; after a hard kill, remove that exact
+stale lock only after checking that no seeder is active. Keep the manifest to
+resume successful work. An uncertain join can recover its intended player via
+the organizer's retained code-reset API. A `registration_incomplete` response's
+recovery code is checkpointed before another request is made.
+
+The API has no game-creation idempotency key or management-code lookup. If a
+create response is lost before credentials are checkpointed, the next run stops
+on the durable `create` intent instead of creating a duplicate. Inspect the
+local lobby and manifest: recover its original admission into that seed record
+if available, or confirm creation did not happen before clearing only that
+pending intent. Do not discard an ambiguous manifest just to retry. Uncertain
+mission additions are similarly reconciled by their exact text; if still
+absent, the tool stops rather than blindly replaying the addition. These limits
+are deliberate: HTTP-only tooling cannot promise exactly-once creation across
+all crash/response-loss boundaries.
