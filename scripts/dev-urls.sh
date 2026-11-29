@@ -27,5 +27,5 @@ Elimin8 local stack is up:
   RustFS console       http://${console:-?}/rustfs/console/   (login: PHOTO_STORAGE_ACCESS_KEY / PHOTO_STORAGE_SECRET_KEY in .env)
   MongoDB              mongodb://${mongodb:-?}/elimin8
 
-No sample data is seeded yet (planned in #96/#97).
+Run make dev to create or reuse the local example lobbies and print their links.
 EOF

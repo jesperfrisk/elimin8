@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Keep LF line endings: this shared preflight also runs under Linux/WSL Bash.
 # Preflight for `make up` / `make dev` / `make e2e-up`: fail early, with the
 # .env variable to change, when a host port this Compose project publishes is
 # already taken. Docker's own error ("Bind for 0.0.0.0:9001 failed: port is

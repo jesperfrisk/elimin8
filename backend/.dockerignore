@@ -12,3 +12,8 @@ coverage/
 *.log
 *.pem
 *.key
+
+# Local development seed credentials and atomic-save artifacts never enter images.
+**/.dev-seed.json
+**/.dev-seed.json.lock
+**/.dev-seed-*.tmp
