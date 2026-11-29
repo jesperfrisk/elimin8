@@ -145,12 +145,19 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
       })).toBe(true);
     }
 
-    // Privacy: the board only ever called the public endpoint, with no credentials,
-    // and never touched a private game route or the player/organizer APIs.
+    // Privacy: only this game's public board and ended-game recap, the exact
+    // intentional 404 probe above, and anonymous MQTT may be requested.
+    // No private game route or player/organizer API is allowed.
+    const publicPaths = new Set([
+      `/api/board/${id}`,
+      `/api/board/${id}/recap`,
+      "/api/board/does-not-exist",
+      "/api/mqtt",
+    ]);
     const boardCalls = requests.filter(r => r.url.startsWith("/api/"));
     expect(boardCalls.length).toBeGreaterThan(0);
     for (const call of boardCalls) {
-      expect(call.url).toMatch(/^\/api\/(board\/[^/]+|mqtt)$/);
+      expect(publicPaths.has(call.url)).toBe(true);
       expect(call.auth).toBe(false);
     }
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
