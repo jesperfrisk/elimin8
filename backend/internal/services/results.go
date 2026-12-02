@@ -41,13 +41,81 @@ func ResultOf(g *models.Game) (*models.GameResult, error) {
 	if g.Status != "ended" {
 		return nil, ErrResultNotReady
 	}
+	var result *models.GameResult
 	switch {
 	case g.Result != nil:
-		return g.Result, nil
+		copied := *g.Result // never mutate the stored result
+		result = &copied
 	case g.WinnerID != "":
-		return buildResult(g, endSurvival), nil
+		result = buildResult(g, endSurvival)
+	default:
+		return nil, ErrNoResult
 	}
-	return nil, ErrNoResult
+	result.Teams = resultTeams(g, result.Winners)
+	return result, nil
+}
+
+// resultTeams lists every team of an ended team game, winners first and then
+// by standing, with each member's kills and fate. It returns nil for any game
+// that has not ended and for individual games.
+func resultTeams(g *models.Game, winners []models.ResultWinner) []models.ResultTeam {
+	if g.Status != "ended" || g.Mode != models.ModeTeam {
+		return nil
+	}
+	won := map[string]bool{}
+	for _, w := range winners {
+		if w.Kind == winnerTeam {
+			won[w.ID] = true
+		}
+	}
+	names := map[string]string{}
+	for _, p := range g.Players {
+		names[p.ID] = p.Name
+	}
+	killer := map[string]string{} // victim ID -> killer ID
+	for _, e := range g.Eliminations {
+		if e.Status == "accepted" {
+			killer[e.VictimID] = e.KillerID
+		}
+	}
+	teams := []models.ResultTeam{}
+	index := map[string]int{}
+	for _, st := range finalStandings(g) { // sorted by kills, then name
+		for _, t := range g.Teams {
+			if t.ID == st.ID {
+				index[t.ID] = len(teams)
+				teams = append(teams, models.ResultTeam{ID: t.ID, Name: t.Name, Kills: st.Kills, Winner: won[t.ID], Members: []models.ResultMember{}})
+			}
+		}
+	}
+	for _, p := range g.Players {
+		i, ok := index[p.TeamID]
+		if !p.Included || !ok {
+			continue
+		}
+		m := models.ResultMember{ID: p.ID, Name: p.Name, PhotoURL: PhotoURL(g.ID, p.PhotoID), Kills: p.ConfirmedKills, Fate: models.FateSurvived}
+		switch {
+		case p.WithdrawnAt != nil:
+			m.Fate = models.FateWithdrew
+		case p.EliminatedAt != nil:
+			m.Fate = models.FateEliminated
+			if k, found := killer[p.ID]; found && names[k] != "" {
+				m.EliminatedBy = &models.ResultPerson{ID: k, Name: names[k]}
+			}
+		}
+		teams[i].Members = append(teams[i].Members, m)
+	}
+	sort.SliceStable(teams, func(i, j int) bool { return teams[i].Winner && !teams[j].Winner })
+	for i := range teams {
+		members := teams[i].Members
+		sort.SliceStable(members, func(a, b int) bool {
+			if members[a].Kills != members[b].Kills {
+				return members[a].Kills > members[b].Kills
+			}
+			return members[a].Name < members[b].Name
+		})
+	}
+	return teams
 }
 
 // buildResult computes winners and final standings. Kills earned by players who

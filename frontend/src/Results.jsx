@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { request } from "./api";
+import { ResultTeams } from "./ResultTeams";
 
 const reasons = {
   survival: "The game ended with a survival win.",
@@ -78,6 +79,7 @@ export function Results({ game, access }) {
           </tbody>
         </table>
       </div>
+      <ResultTeams teams={result.teams} />
     </section>
   );
 }
