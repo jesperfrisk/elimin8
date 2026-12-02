@@ -98,6 +98,7 @@ func TestLobbyMissionsValidationIsAtomicAndSelectionLocks(t *testing.T) {
 	if err = s.SetMissionEnabled(ctx, owner, batch[0].ID, false); err != nil {
 		t.Fatal(err)
 	}
+	repo.PhotographJoined(owner.GameID)
 	for _, action := range []string{"start", "end"} {
 		if err = s.Transition(ctx, owner, action); err != nil {
 			t.Fatal(err)

@@ -1,11 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { givePlayersPhotos } from "./helpers/photos.js";
+import { openStartModal } from "./helpers/startModal.js";
 
-test("organizer sets up teams, start explains blockers, player sees only their own team", async ({ page, browser, request }) => {
+test("organizer sets up teams in the start modal, player sees only their own team", async ({ page, browser, request }) => {
   await page.goto("/#/organizer");
   await page.getByLabel("Game name", { exact: true }).fill(`Teams ${Date.now()}`);
   await page.getByRole("button", { name: "Create game" }).click();
-  await expect(page.getByRole("region", { name: "Teams", exact: true })).toBeVisible();
+  await expect(page.getByText("Lobby open", { exact: true })).toBeVisible();
   const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
@@ -13,27 +15,28 @@ test("organizer sets up teams, start explains blockers, player sees only their o
   const players = roster.players.map(player => player.admission);
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
 
-  const panel = page.getByRole("region", { name: "Teams", exact: true });
-  await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "Teams", exact: true }).click();
-  await expect(panel.getByTestId("team-blocker")).toContainText("4 unassigned");
+  // The inline mode toggle / team editor is gone; Start game opens the modal.
+  await expect(page.getByRole("region", { name: "Teams", exact: true })).toHaveCount(0);
+  await givePlayersPhotos(request, base, headers);
+  await expect(page.getByRole("row").filter({ hasText: "Dave" }).getByText("Joined", { exact: true })).toBeVisible();
 
-  const start = page.getByRole("button", { name: /Start game/ });
-  await expect(start).toBeDisabled();
-
-  await panel.getByLabel("Number of teams").fill("2");
-  await panel.getByRole("button", { name: "Randomize teams" }).click();
-  await expect(panel.getByRole("group")).toHaveCount(2);
-  await expect(panel.getByTestId("team-blocker")).toHaveCount(0);
+  const modal = await openStartModal(page);
+  await modal.getByRole("button", { name: "Teams", exact: true }).click();
+  await modal.getByLabel("Number of teams").fill("2");
+  await modal.getByRole("button", { name: "Randomize" }).click();
+  await expect(modal.getByRole("group", { name: /Team \d/ })).toHaveCount(2);
+  await expect(modal.getByTestId("team-blocker")).toHaveCount(0);
+  const start = modal.getByRole("button", { name: "Start", exact: true });
   await expect(start).toBeEnabled();
 
-  // Rename a team manually and save.
-  await panel.getByLabel("Team name").first().fill("Red Rockets");
-  await panel.getByRole("button", { name: "Save teams" }).click();
-  await expect(panel.getByRole("group", { name: "Red Rockets" })).toBeVisible();
+  // Reshuffle keeps a valid split; then rename a team by hand.
+  await modal.getByRole("button", { name: "Reshuffle" }).click();
+  await expect(modal.getByRole("group", { name: /Team \d/ })).toHaveCount(2);
+  await modal.getByLabel("Team name").first().fill("Red Rockets");
+  await expect(modal.getByRole("group", { name: "Red Rockets" })).toBeVisible();
 
   await start.click();
-  await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
+  await expect(page.getByText("Game active", { exact: true })).toBeVisible();
 
   const organizerView = await (await request.get(base, { headers })).json();
   const red = organizerView.teams.find(t => t.name === "Red Rockets");
@@ -60,4 +63,44 @@ test("organizer sets up teams, start explains blockers, player sees only their o
   } finally {
     await context.close();
   }
+});
+
+test("manual team assignment in the modal blocks Start until every player is on a team; cancel starts nothing", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/#/organizer");
+  await page.getByLabel("Game name", { exact: true }).fill(`Manual teams ${Date.now()}`);
+  await page.getByRole("button", { name: "Create game" }).click();
+  await expect(page.getByText("Lobby open", { exact: true })).toBeVisible();
+  const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
+  const base = `/api/games/${owner.game.id}`;
+  const headers = { Authorization: `Bearer ${owner.token}` };
+  await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Cara"]);
+  await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
+  await expect(page.getByRole("row").filter({ hasText: "Cara" }).getByText("Joined", { exact: true })).toBeVisible();
+
+  let modal = await openStartModal(page);
+  await modal.getByRole("button", { name: "Teams", exact: true }).click();
+  await modal.getByRole("button", { name: "Assign manually" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(modal.getByTestId("team-blocker")).toContainText("3 unassigned");
+  await expect(modal.getByTestId("missing-photos")).toContainText("Alice Tester");
+  await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await modal.getByRole("button", { name: "Cancel" }).first().click();
+  await expect(modal).toHaveCount(0);
+  expect((await (await request.get(base, { headers })).json()).status).toBe("lobby");
+
+  await givePlayersPhotos(request, base, headers);
+  modal = await openStartModal(page);
+  await modal.getByRole("button", { name: "Teams", exact: true }).click();
+  await modal.getByRole("button", { name: "Assign manually" }).click();
+  await modal.getByRole("combobox", { name: /Alice Tester/ }).selectOption({ index: 1 });
+  await modal.getByRole("combobox", { name: /Bob Tester/ }).selectOption({ index: 1 });
+  await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await modal.getByRole("combobox", { name: /Cara Tester/ }).selectOption({ index: 2 });
+  await expect(modal.getByTestId("team-blocker")).toHaveCount(0);
+  await modal.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Game active", { exact: true })).toBeVisible();
+  const view = await (await request.get(base, { headers })).json();
+  expect(view.teams).toHaveLength(2);
+  await request.post(`${base}/end`, { headers });
 });

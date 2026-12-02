@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { startIndividualViaModal } from "./helpers/startModal.js";
 
 test("selected presets mix with custom missions, retry safely, persist and stay private", async ({ page, request, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -107,8 +108,7 @@ test("selected presets mix with custom missions, retry safely, persist and stay 
     await playerPage.goto(`/#/player/${owner.game.id}`);
     await expect(playerPage.getByText("Your place in the lobby is confirmed.", { exact: true })).toBeVisible();
     await expect(playerPage.getByRole("region", { name: "Mission presets", exact: true })).toHaveCount(0);
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Start game" }).click();
+      await startIndividualViaModal(page, request, base, headers);
     await expect(page.getByText("Game active", { exact: true })).toBeVisible();
     await expect(presets).toHaveCount(0);
     const view = await (await request.get(base, { headers })).json();
@@ -209,8 +209,7 @@ test("batch lobby missions, disable and re-enable, recover a failed batch, and l
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await config.screenshot({ path: testInfo.outputPath("mobile-lobby-missions.png") });
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Start game" }).click();
+  await startIndividualViaModal(page, request, base, headers);
   await expect(page.getByText("Game active", { exact: true })).toBeVisible();
   await expect(config.getByRole("button")).toHaveCount(0);
   expect((await request.post(`${base}/missions`, { headers, data: { texts: ["Late"] } })).status()).toBe(409);

@@ -158,3 +158,20 @@ func (m *Memory) BindAccessSession(_ context.Context, accessHash, sessionHash st
 	m.Access[accessHash] = a
 	return nil
 }
+
+// PhotographJoined gives every joined player of the game a placeholder photo
+// id. The server refuses to start a game while a joined player has none (#126),
+// so tests that start a game call this first; tests of the gate itself don't.
+func (m *Memory) PhotographJoined(gameID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	g, ok := m.Games[gameID]
+	if !ok {
+		return
+	}
+	for i := range g.Players {
+		if g.Players[i].JoinedAt != nil && g.Players[i].PhotoID == "" {
+			g.Players[i].PhotoID = "test-photo-" + g.Players[i].ID
+		}
+	}
+}

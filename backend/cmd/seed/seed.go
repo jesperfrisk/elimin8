@@ -39,6 +39,13 @@ func (s *seeder) seed(ctx context.Context) error {
 				return err
 			}
 		}
+		if err := s.ensurePhotos(ctx, g, view); err != nil {
+			return err
+		}
+		view, err = s.ownerView(ctx, g)
+		if err != nil {
+			return err
+		}
 		if err := s.ensureMissions(ctx, g, view, data); err != nil {
 			return err
 		}

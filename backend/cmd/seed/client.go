@@ -102,6 +102,7 @@ type gameView struct {
 type playerView struct {
 	ID, Name string
 	JoinedAt *time.Time
+	PhotoURL string `json:"photoUrl"`
 }
 type missionView struct {
 	ID, Text string

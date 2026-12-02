@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("start assigns private missions in complete rounds before reuse", async ({ page, request }, testInfo) => {
@@ -21,6 +22,7 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   } })).json();
   await request.patch(`${base}/missions/${missions.missions[3].id}`, { headers, data: { enabled: false } });
   const admissions = [bob, ...joined.slice(2).map(player => player.admission)];
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "The game is on" })).toBeVisible();
   const game = await (await request.get(base, { headers })).json();

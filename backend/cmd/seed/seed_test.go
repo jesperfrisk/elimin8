@@ -10,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jesperfrisk/elimin8/backend/internal/controllers"
 	"github.com/jesperfrisk/elimin8/backend/internal/models"
 	"github.com/jesperfrisk/elimin8/backend/internal/services"
+	"github.com/jesperfrisk/elimin8/backend/internal/storage"
 	"github.com/jesperfrisk/elimin8/backend/internal/testutil"
 )
 
@@ -30,6 +32,36 @@ func (r *seedRepository) PutPlayerSession(ctx context.Context, session models.Pl
 	}
 	return r.Memory.PutPlayerSession(ctx, session)
 }
+
+// memoryPhotos is an in-memory photo store so the seeder's photo uploads run
+// against the real photo controller and service.
+type memoryPhotos struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+}
+
+func (m *memoryPhotos) Put(_ context.Context, key string, data []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.objects[key] = data
+	return nil
+}
+func (m *memoryPhotos) Get(_ context.Context, key string) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	data, ok := m.objects[key]
+	if !ok {
+		return nil, services.ErrNotFound
+	}
+	return data, nil
+}
+func (m *memoryPhotos) Delete(_ context.Context, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.objects, key)
+	return nil
+}
+func (m *memoryPhotos) List(context.Context, string) ([]storage.Object, error) { return nil, nil }
 
 type apiFixture struct {
 	repo    *seedRepository
@@ -48,6 +80,8 @@ func fixture(t *testing.T) *apiFixture {
 	ctl.SetRateLimit(600)
 	mux := http.NewServeMux()
 	ctl.Register(mux)
+	photos := services.NewPhotoService(f.svc, &memoryPhotos{objects: map[string][]byte{}})
+	controllers.NewPhotoController(f.svc, photos).Register(mux)
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/players") {
 			f.retired.Add(1)
