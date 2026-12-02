@@ -117,3 +117,4 @@ Developer experience:
 Playtest fixes (#118):
 
 - [x] App icon: SVG favicon, apple-touch-icon and web manifest (#119). Other #118 items are tracked separately.
+- [x] Download and share the lobby QR code as a PNG (#120).

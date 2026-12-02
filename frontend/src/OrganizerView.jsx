@@ -46,7 +46,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   }
   return (
     <>
-      {lobby && <LobbyInvite invitationCode={game.invitationCode} />}
+      {lobby && <LobbyInvite invitationCode={game.invitationCode} gameName={game.name} />}
       <div className="section-heading">
         <div>
           <h2>Player roster</h2>
