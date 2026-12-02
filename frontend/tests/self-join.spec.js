@@ -1,4 +1,4 @@
-import { fillName } from "./helpers/selfJoin.js";
+import { fillName, splitFixtureName } from "./helpers/selfJoin.js";
 import { test, expect } from "@playwright/test";
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
@@ -52,7 +52,7 @@ for (const width of [390, 1280]) {
 
 test("shared link prefills the lobby; a name never reclaims another player", async ({ page, request }) => {
   const owner = await createGame(request);
-  const registered = await request.post("/api/join", { data: { invitationCode: owner.game.invitationCode, name: "Alice" } });
+  const registered = await request.post("/api/join", { data: { invitationCode: owner.game.invitationCode, ...splitFixtureName("Alice") } });
   expect(registered.status()).toBe(201);
   await submitJoin(page, owner.game.invitationCode, " alice ", { link: true });
   await expect(page.getByRole("alert")).toContainText("already taken");
@@ -62,7 +62,7 @@ test("shared link prefills the lobby; a name never reclaims another player", asy
   await page.getByRole("button", { name: "Join game", exact: true }).click();
   await readCode(page);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
-  await expect(page.getByText("Playing as Bob", { exact: true })).toBeVisible();
+  await expect(page.getByText("Playing as Bob Tester", { exact: true })).toBeVisible();
 });
 
 test("a remembered shared link resumes through session exchange before bearer join", async ({ page, request }) => {
@@ -70,7 +70,7 @@ test("a remembered shared link resumes through session exchange before bearer jo
   await submitJoin(page, owner.game.invitationCode, "Alice");
   const recoveryCode = await readCode(page);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
-  await expect(page.getByText("Playing as Alice", { exact: true })).toBeVisible();
+  await expect(page.getByText("Playing as Alice Tester", { exact: true })).toBeVisible();
   await page.evaluate(() => sessionStorage.clear());
   const calls = [];
   page.on("request", (req) => {
@@ -80,7 +80,7 @@ test("a remembered shared link resumes through session exchange before bearer jo
   await page.goto(`/#/join/${owner.game.invitationCode}`);
   await expect(page.getByLabel("First name", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
-  await expect(page.getByText("Playing as Alice", { exact: true })).toBeVisible();
+  await expect(page.getByText("Playing as Alice Tester", { exact: true })).toBeVisible();
   expect(calls).toEqual([{ path: `/api/games/${owner.game.id}/session`, bearer: false }, { path: "/api/join", bearer: true }]);
   expect((await roster(request, owner)).players).toHaveLength(1);
   expect(await storage(page)).not.toContain(recoveryCode);
@@ -92,7 +92,7 @@ test("lost-cookie recovery returns the same player in an ended game", async ({ p
   await submitJoin(page, owner.game.invitationCode, "Alice", { link: true });
   const code = await readCode(page);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
-  await expect(page.getByText("Playing as Alice", { exact: true })).toBeVisible();
+  await expect(page.getByText("Playing as Alice Tester", { exact: true })).toBeVisible();
   const before = (await roster(request, owner)).players[0].id;
   await context.clearCookies();
   await page.evaluate(() => sessionStorage.clear());
@@ -103,7 +103,7 @@ test("lost-cookie recovery returns the same player in an ended game", async ({ p
   await page.getByLabel("Game invitation code", { exact: true }).fill(owner.game.invitationCode);
   await page.getByLabel("Your private player code", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Enter game" }).click();
-  await expect(page.getByText("Playing as Alice", { exact: true })).toBeVisible();
+  await expect(page.getByText("Playing as Alice Tester", { exact: true })).toBeVisible();
   await expect(page.getByText("Game ended", { exact: true })).toBeVisible();
   const after = await roster(request, owner);
   expect(after.players.map((player) => player.id)).toEqual([before]);
