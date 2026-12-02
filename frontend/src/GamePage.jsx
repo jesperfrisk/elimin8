@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useGame } from "./useGame";
 import { CopyButton, formatDate } from "./common";
 import { OrganizerView } from "./OrganizerView";
 import { PlayerView } from "./PlayerView";
 import { PanelSlot, lobbyPanels, inGamePanels, gameOverPanels, huntPanels, teamPanels, boardPanels, mePanels } from "./slots";
 import { GameMenu, GAME_SECTIONS, useGameSection } from "./GameMenu";
+import { ConfirmEliminationBanner } from "./ConfirmEliminationBanner";
 
 export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost }) {
   const { game, connection, error, refresh } = useGame(access, { onRenew, onLost });
@@ -33,15 +34,6 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
   const menu = !organizer && active;
   const sections = GAME_SECTIONS.filter(s => s.id !== "team" || game.me?.team);
   const [section, selectSection] = useGameSection(access.game?.id || game.id, sections);
-  // A pending "were you eliminated?" prompt is time-critical and lives in Hunt:
-  // jump there when one arrives (a sticky banner is planned in #128).
-  const incomingId = (game.eliminations || []).find(
-    c => c.status === "pending" && c.victimId === game.me?.id,
-  )?.id;
-  useEffect(() => {
-    if (menu && incomingId) selectSection("hunt");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menu, incomingId]);
   const panelProps = { game, access, action, busy };
   const overview = (
     <>
@@ -88,6 +80,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
   }
   return (
     <>
+      {/* A pending "were you eliminated?" claim is pinned to the top of every screen. */}
+      <ConfirmEliminationBanner {...panelProps} />
       <div className="breadcrumbs">
         <a href={`#/${access.role}`}>
           ← {organizer ? "Organizer desk" : "Your games"}
