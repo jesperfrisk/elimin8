@@ -113,3 +113,7 @@ Developer experience:
 - [x] `make dev`: seed realistic individual/team lobbies with joined players and missions (#96 CLI; #97 explicit Docker seeding after healthy Compose startup, reusable credential manifest, configured ports/project and matching reset override; #105 stack/URLs)
 - [x] Backend build revision at `GET /api/version` to spot stale Docker images (#98; diagnostic only, rebuild is still manual via `make up`)
 - [x] `make reset`: restore everything to a clean state (#76: removes this Compose project's MongoDB and RustFS volumes without reseeding)
+
+Playtest fixes (#118):
+
+- [x] App icon: SVG favicon, apple-touch-icon and web manifest (#119). Other #118 items are tracked separately.
