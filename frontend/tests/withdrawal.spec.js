@@ -88,7 +88,7 @@ test("two-step withdrawal transfers the victim and mission, records no kill, and
     const observerView = await getGame(third);
     const statuses = Object.fromEntries(observerView.participants.map(p => [p.id, p.status]));
     expect(statuses).toEqual({ [leaving.game.me.id]: "withdrawn", [hunter.game.me.id]: "active", [third.game.me.id]: "active" });
-    for (const p of observerView.participants) expect(Object.keys(p).sort()).toEqual(["id", "name", "status"]);
+    for (const p of observerView.participants) expect(Object.keys(p).sort()).toEqual(["firstName", "id", "lastName", "name", "status"]);
     expect(JSON.stringify(observerView)).not.toMatch(/withdrawnAt|withdrawals|confirmedKills/);
     expect((await getGame(owner)).players.find(p => p.id === leaving.game.me.id).status).toBe("withdrawn");
 
