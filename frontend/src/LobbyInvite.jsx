@@ -1,9 +1,11 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { CopyButton } from "./common";
+import { renderQrPng } from "./qrImage";
 import "./LobbyInvite.css";
 
-export function LobbyInvite({ invitationCode }) {
+export function LobbyInvite({ invitationCode, gameName }) {
+  const [imageError, setImageError] = useState("");
   const url = new URL(window.location.href);
   url.search = "";
   url.hash = `/join/${encodeURIComponent(invitationCode)}`;
@@ -27,6 +29,42 @@ export function LobbyInvite({ invitationCode }) {
     }
   }, [link]);
 
+  const filename = `elimin8-${invitationCode}.png`;
+  const makeFile = async () => new File([await renderQrPng({ qr, name: gameName, code: invitationCode })], filename, { type: "image/png" });
+  const canShareFile = (() => {
+    try {
+      return typeof navigator.canShare === "function" && typeof navigator.share === "function"
+        && navigator.canShare({ files: [new File([], filename, { type: "image/png" })] });
+    } catch {
+      return false;
+    }
+  })();
+
+  async function download() {
+    setImageError("");
+    try {
+      const href = URL.createObjectURL(await makeFile());
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch {
+      setImageError("The QR image could not be created.");
+    }
+  }
+
+  async function share() {
+    setImageError("");
+    try {
+      await navigator.share({ files: [await makeFile()], title: gameName || "Elimin8", text: `Join my Elimin8 lobby: ${link}` });
+    } catch (error) {
+      if (error?.name !== "AbortError") setImageError("The QR image could not be shared.");
+    }
+  }
+
   return (
     <section className="panel lobby-invite" aria-label="Invite players">
       <div className="lobby-invite-qr">
@@ -45,7 +83,10 @@ export function LobbyInvite({ invitationCode }) {
         <a className="lobby-invite-link" href={link}>{link}</a>
         <div className="actions">
           <CopyButton text={link} label="Copy join link" />
+          {qr && <button type="button" onClick={download}>Download QR</button>}
+          {qr && canShareFile && <button type="button" onClick={share}>Share QR</button>}
         </div>
+        {imageError && <p role="alert">{imageError}</p>}
         <p className="lobby-invite-code">Lobby code: <code>{invitationCode}</code></p>
         <div className="actions">
           <CopyButton text={invitationCode} label="Copy lobby code" />
