@@ -17,6 +17,40 @@ type ResultStanding struct {
 	Kills int    `bson:"kills" json:"kills"`
 }
 
+// Fate values for ResultMember.Fate.
+const (
+	FateSurvived   = "survived"
+	FateEliminated = "eliminated"
+	FateWithdrew   = "withdrew"
+)
+
+// ResultMember is one team member in the final results.
+type ResultMember struct {
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	PhotoURL     string        `json:"photoUrl,omitempty"`
+	Kills        int           `json:"kills"`
+	Fate         string        `json:"fate"`
+	EliminatedBy *ResultPerson `json:"eliminatedBy,omitempty"`
+}
+
+// ResultPerson is a player's identity only.
+type ResultPerson struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ResultTeam is one team of an ended team game with its members. It is derived
+// on read and only for ended games: membership, kills and fates never appear
+// in any lobby or active view.
+type ResultTeam struct {
+	ID      string         `json:"id"`
+	Name    string         `json:"name"`
+	Kills   int            `json:"kills"`
+	Winner  bool           `json:"winner"`
+	Members []ResultMember `json:"members"`
+}
+
 // GameResult is the final, immutable result of a game, stored once when the
 // game ends by survival or by timer expiry. Its JSON form is the response of
 // GET /api/games/{id}/result.
@@ -25,4 +59,7 @@ type GameResult struct {
 	Tie       bool             `bson:"tie" json:"tie"`
 	Winners   []ResultWinner   `bson:"winners" json:"winners"`
 	Standings []ResultStanding `bson:"standings" json:"standings"`
+	// Teams is derived when the result is served (never stored) and only for
+	// ended team games.
+	Teams []ResultTeam `bson:"-" json:"teams,omitempty"`
 }

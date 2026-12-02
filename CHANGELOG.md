@@ -15,6 +15,7 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Teams on the final results (#123, part of #118): for ended team games `GET /api/games/{id}/result` and the recap (`/api/board/{id}/recap`) include `teams` (winning team first; per member photo, confirmed kills and `survived` / `eliminated` with `eliminatedBy` / `withdrew`). Lobby and active games never expose membership, kills or fates; individual results are unchanged; manual endings still return 404. The results screen and TV recap render a team card per team.
 - Download/share the lobby QR code (#120, part of #118): the organizer's invite panel has a **Download QR** button that renders a 1024px PNG client-side (QR with quiet zone, game name and lobby code underneath) saved as `elimin8-<code>.png`, and a **Share QR** button that opens the native share sheet where the browser supports file sharing. No backend change or new dependency.
 - App icon (#119, part of #118): original SVG favicon (crosshair with an "8" in the app palette), 180px `apple-touch-icon`, 192/512px PNG icons and a `manifest.webmanifest` in `frontend/public/`, linked from `index.html`, so browser tabs and "Add to Home Screen" show an Elimin8 icon. Nginx serves the manifest as `application/manifest+json` (explicit location, as the stock MIME table lacks `.webmanifest`).
 

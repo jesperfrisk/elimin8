@@ -45,4 +45,6 @@ type Recap struct {
 	Leaderboard []ResultStanding `json:"leaderboard"`
 	Timeline    []RecapEvent     `json:"timeline"`
 	Awards      RecapAwards      `json:"awards"`
+	// Teams lists each team with its members; present only for ended team games.
+	Teams []ResultTeam `json:"teams,omitempty"`
 }

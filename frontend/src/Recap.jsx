@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { request } from "./api";
 import { formatOffset, recapWinners, rankStandings } from "./recapData";
+import { ResultTeams } from "./ResultTeams";
 import "./recap.css";
 
 // Post-game recap. Everything comes from the server's recap payload
@@ -214,12 +215,17 @@ function DataTables({ recap }) {
   );
 }
 
-export function RecapView({ recap, variant }) {
+export function RecapView({ recap, variant, showTeams = true }) {
   return (
     <div className={`recap${variant ? ` recap-${variant}` : ""}`} aria-label="Game recap" role="region" data-testid="recap">
       <Hero recap={recap} />
       <div className="recap-grid">
         <Leaderboard recap={recap} />
+        {showTeams && recap.teams?.length > 0 && (
+          <div className="recap-card recap-wide">
+            <ResultTeams teams={recap.teams} />
+          </div>
+        )}
         <Summary recap={recap} />
         <Timeline recap={recap} />
         <Awards recap={recap} />
@@ -243,7 +249,7 @@ export function Recap({ game, access }) {
   if (!recap) return null;
   return (
     <section className="panel recap-panel">
-      <RecapView recap={recap} variant="panel" />
+      <RecapView recap={recap} variant="panel" showTeams={false} />
     </section>
   );
 }

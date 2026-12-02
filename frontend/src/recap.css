@@ -71,3 +71,23 @@
 .board .board-recap { max-width: none; width: 100%; margin: 0; box-sizing: border-box; }
 .recap-summary dt, .recap-summary dd { line-height: 1.2; }
 .board-recap { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(0.5rem, 1.2vw, 1.4rem); }
+
+/* Team cards on the final results (#123): neutral colours so they read on the
+   light results panel and on the dark recap alike. */
+.result-teams { margin-top: 1rem; }
+.recap .result-teams { margin-top: 0; }
+.result-team-list, .result-team-members { list-style: none; margin: 0; padding: 0; }
+.result-team-list { display: grid; gap: 0.8em; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr)); }
+.result-team { border: 1px solid rgba(128, 128, 128, 0.45); border-radius: 12px; padding: 0.8em; }
+.result-team-winner { border: 2px solid var(--accent, #b6ff3b); box-shadow: 0 0 0 3px rgba(182, 255, 59, 0.2); }
+.result-team header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5em; margin-bottom: 0.5em; }
+.result-team-name { font-size: 1.15em; }
+.result-team-badge { background: var(--accent, #b6ff3b); color: #101418; border-radius: 999px; padding: 0 0.6em; font-size: 0.8em; font-weight: 700; }
+.result-team-kills { margin-left: auto; opacity: 0.8; }
+.result-team-members li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 0 0.6em; align-items: center; padding: 0.3em 0; }
+.result-team-avatar { grid-row: 1 / span 2; width: 2.4em; height: 2.4em; border-radius: 50%; overflow: hidden; }
+.result-member-name { font-weight: 600; overflow-wrap: anywhere; }
+.result-member-kills { text-align: right; opacity: 0.8; }
+.result-member-fate { grid-column: 2 / -1; font-size: 0.9em; opacity: 0.85; }
+.result-fate-survived { color: var(--recap-lime, #3a8a00); }
+.result-fate-eliminated { color: var(--recap-red, #d6293a); }
