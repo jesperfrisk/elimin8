@@ -5,6 +5,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Added
+
+- App icon (#119, part of #118): original SVG favicon (crosshair with an "8" in the app palette), 180px `apple-touch-icon`, 192/512px PNG icons and a `manifest.webmanifest` in `frontend/public/`, linked from `index.html`, so browser tabs and "Add to Home Screen" show an Elimin8 icon. Nginx serves the manifest as `application/manifest+json` (explicit location, as the stock MIME table lacks `.webmanifest`).
+
 ### Verified
 
 - Dynamic targets and missions (#107): reconciled the roadmap with existing current-target enforcement, mission/target inheritance and team-circle repair. Added regression coverage rejecting a former, still-living target after either elimination- or withdrawal-triggered repair, with no persisted mutation or notification. Existing player API/UI inheritance and stale-claim tests are mapped in the roadmap; gameplay is unchanged.
