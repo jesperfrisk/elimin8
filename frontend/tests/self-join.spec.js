@@ -1,3 +1,4 @@
+import { fillName } from "./helpers/selfJoin.js";
 import { test, expect } from "@playwright/test";
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
@@ -10,7 +11,7 @@ async function submitJoin(page, invitation, name, { link = false } = {}) {
   await page.goto(link ? `/#/join/${invitation}` : "/#/player");
   if (link) await expect(page.getByLabel("Lobby code", { exact: true })).toHaveValue(invitation);
   else await page.getByLabel("Lobby code", { exact: true }).fill(invitation);
-  await page.getByLabel("Display name", { exact: true }).fill(name);
+  await fillName(page, name);
   await page.getByRole("button", { name: "Join game", exact: true }).click();
 }
 async function readCode(page) {
@@ -57,7 +58,7 @@ test("shared link prefills the lobby; a name never reclaims another player", asy
   await expect(page.getByRole("alert")).toContainText("already taken");
   await expect(page.getByRole("alert")).toContainText("cannot reclaim");
   expect((await roster(request, owner)).players).toHaveLength(1);
-  await page.getByLabel("Display name", { exact: true }).fill("Bob");
+  await fillName(page, "Bob");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
   await readCode(page);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
@@ -77,7 +78,7 @@ test("a remembered shared link resumes through session exchange before bearer jo
     if (req.method() === "POST" && (path.endsWith("/session") || path === "/api/join")) calls.push({ path, bearer: !!req.headers().authorization });
   });
   await page.goto(`/#/join/${owner.game.invitationCode}`);
-  await expect(page.getByLabel("Display name", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("First name", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
   await expect(page.getByText("Playing as Alice", { exact: true })).toBeVisible();
   expect(calls).toEqual([{ path: `/api/games/${owner.game.id}/session`, bearer: false }, { path: "/api/join", bearer: true }]);
@@ -111,7 +112,7 @@ test("lost-cookie recovery returns the same player in an ended game", async ({ p
 
 test("join failures preserve recovery and uncertain responses explain safe retry", async ({ page }) => {
   await page.goto("/#/join/TEST2345");
-  await page.getByLabel("Display name", { exact: true }).fill("Alice");
+  await fillName(page, "Alice");
   const cases = [
     [409, { code: "lobby_closed", error: "Closed" }, "closed to new players"],
     [404, { error: "Not found" }, "Check the lobby code"],
@@ -152,7 +153,7 @@ test("a busy registration cannot be submitted twice", async ({ page }) => {
     await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "Wait" }) });
   });
   await page.goto("/#/join/TEST2345");
-  await page.getByLabel("Display name", { exact: true }).fill("Alice");
+  await fillName(page, "Alice");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
   await expect(page.getByRole("button", { name: "Joining" })).toBeDisabled();
   await expect(page.getByRole("form", { name: "Join a game" })).toHaveAttribute("aria-busy", "true");

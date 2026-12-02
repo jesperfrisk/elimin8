@@ -73,7 +73,7 @@ func (e joinEnv) do(method, path string, body any, headers map[string]string) *h
 }
 
 func (e joinEnv) join(name string, headers map[string]string) *httptest.ResponseRecorder {
-	return e.do("POST", "/api/join", map[string]string{"invitationCode": e.invitation, "name": name}, headers)
+	return e.do("POST", "/api/join", map[string]string{"invitationCode": e.invitation, "firstName": firstName(name), "lastName": lastName(name)}, headers)
 }
 
 func decode(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
@@ -152,12 +152,21 @@ func TestJoinFollowsThePublishedErrorContract(t *testing.T) {
 	}{
 		{"name taken, any spelling", func() *httptest.ResponseRecorder { return e.join(" ALEX ", nil) }, 409, "name_taken", "already taken"},
 		{"unknown lobby", func() *httptest.ResponseRecorder {
-			return e.do("POST", "/api/join", map[string]string{"invitationCode": "NOSUCHCD", "name": "Sam"}, nil)
+			return e.do("POST", "/api/join", map[string]string{"invitationCode": "NOSUCHCD", "firstName": "Sam", "lastName": "Test"}, nil)
 		}, 404, "", ""},
 		{"empty name", func() *httptest.ResponseRecorder { return e.join("   ", nil) }, 400, "", ""},
 		{"name too long", func() *httptest.ResponseRecorder { return e.join(strings.Repeat("a", 81), nil) }, 400, "", ""},
+		{"missing last name", func() *httptest.ResponseRecorder {
+			return e.do("POST", "/api/join", map[string]string{"invitationCode": e.invitation, "firstName": "Sam"}, nil)
+		}, 400, "", ""},
+		{"blank first name", func() *httptest.ResponseRecorder {
+			return e.do("POST", "/api/join", map[string]string{"invitationCode": e.invitation, "firstName": "  ", "lastName": "Test"}, nil)
+		}, 400, "", ""},
+		{"bare name is no longer accepted", func() *httptest.ResponseRecorder {
+			return e.do("POST", "/api/join", map[string]string{"invitationCode": e.invitation, "name": "Sam Test"}, nil)
+		}, 400, "", ""},
 		{"unknown field", func() *httptest.ResponseRecorder {
-			return e.do("POST", "/api/join", map[string]any{"invitationCode": e.invitation, "name": "Sam", "extra": true}, nil)
+			return e.do("POST", "/api/join", map[string]any{"invitationCode": e.invitation, "firstName": "Sam", "lastName": "Test", "extra": true}, nil)
 		}, 400, "", ""},
 		{"cross-site origin", func() *httptest.ResponseRecorder {
 			return e.join("Sam", map[string]string{"Origin": "https://evil.example"})
@@ -250,7 +259,7 @@ func TestJoinNeverTreatsTheCookieAsProofAndResumesOnlyWithAPlayerBearer(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	zed := e.do("POST", "/api/join", map[string]string{"invitationCode": second.Game.InvitationCode, "name": "Zed"}, nil)
+	zed := e.do("POST", "/api/join", map[string]string{"invitationCode": second.Game.InvitationCode, "firstName": "Zed", "lastName": "Test"}, nil)
 	if zed.Code != http.StatusCreated {
 		t.Fatalf("second game join: %d %s", zed.Code, zed.Body.String())
 	}
@@ -296,4 +305,14 @@ func TestJoinThatCommitsButCannotIssueTheCookieReturnsTheRecoveryCode(t *testing
 	if len(g.Players) != 1 {
 		t.Fatalf("players = %d", len(g.Players))
 	}
+}
+
+func firstName(name string) string { f, _ := models.SplitName(name); return f }
+
+func lastName(name string) string {
+	f, l := models.SplitName(name)
+	if f != "" && l == "" {
+		return "Test"
+	}
+	return l
 }

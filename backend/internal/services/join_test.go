@@ -92,15 +92,15 @@ func TestNameKeyTreatsEquivalentNamesAsTheSameAndDocumentsItsLimit(t *testing.T)
 func TestJoinRegistersAJoinedPlayerWithStableNumberAndWorkingRecoveryCode(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	first, err := l.s.Join(ctx, l.invitation, "  Alex  ")
+	first, err := joinFull(l.s, ctx, l.invitation, "  Alex  ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Token == "" || first.Role != "player" || len(first.RecoveryCode) != 8 || first.Game.Me == nil || first.Game.Me.Name != "Alex" {
+	if first.Token == "" || first.Role != "player" || len(first.RecoveryCode) != 8 || first.Game.Me == nil || first.Game.Me.Name != "Alex Test" || first.Game.Me.FirstName != "Alex" || first.Game.Me.LastName != "Test" {
 		t.Fatalf("unexpected result: %+v", first)
 	}
 	// The invitation code may be typed loosely, like the login does.
-	second, err := l.s.Join(ctx, strings.ToLower(l.invitation[:4])+" "+l.invitation[4:], "Sam")
+	second, err := joinFull(l.s, ctx, strings.ToLower(l.invitation[:4])+" "+l.invitation[4:], "Sam")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestJoinRegistersAJoinedPlayerWithStableNumberAndWorkingRecoveryCode(t *tes
 	for i, want := range []struct {
 		name   string
 		number int
-	}{{"Alex", 1}, {"Sam", 2}, {"Jordan", 3}} {
+	}{{"Alex Test", 1}, {"Sam Test", 2}, {"Jordan", 3}} {
 		p := g.Players[i]
 		if p.Name != want.name || p.Number != want.number {
 			t.Fatalf("player %d = %q #%d, want %q #%d", i, p.Name, p.Number, want.name, want.number)
@@ -128,7 +128,7 @@ func TestJoinRegistersAJoinedPlayerWithStableNumberAndWorkingRecoveryCode(t *tes
 	if g.Players[2].JoinedAt != nil { // the organizer's invitee has not joined
 		t.Fatal("pre-added invitee is marked joined")
 	}
-	if first.Game.Me.ID != alex.ID || second.Game.Me.Name != "Sam" {
+	if first.Game.Me.ID != alex.ID || second.Game.Me.Name != "Sam Test" {
 		t.Fatal("admissions are for the wrong players")
 	}
 	// The recovery code is the existing private code: it signs the same player back in.
@@ -145,30 +145,30 @@ func TestJoinRegistersAJoinedPlayerWithStableNumberAndWorkingRecoveryCode(t *tes
 func TestJoinNamesAreUniqueAcrossAllPlayersAndNeverReclaimed(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	if _, err := l.s.Join(ctx, l.invitation, "Alex"); err != nil {
+	if _, err := joinFull(l.s, ctx, l.invitation, "Alex"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"alex", " ALEX ", "Ａｌｅｘ", "Al​ex"} {
-		if _, err := l.s.Join(ctx, l.invitation, name); !errors.Is(err, services.ErrNameTaken) {
+		if _, err := joinFull(l.s, ctx, l.invitation, name); !errors.Is(err, services.ErrNameTaken) {
 			t.Fatalf("%q: %v", name, err)
 		}
 	}
 	// An organizer-added invitee holds the name too: a self-join cannot claim it, only their code can.
-	if _, err := l.s.AddPlayers(ctx, l.owner, []string{"Bob"}); err != nil {
+	if _, err := l.s.AddPlayers(ctx, l.owner, []string{"Bob Test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.s.Join(ctx, l.invitation, "bob"); !errors.Is(err, services.ErrNameTaken) {
+	if _, err := joinFull(l.s, ctx, l.invitation, "bob"); !errors.Is(err, services.ErrNameTaken) {
 		t.Fatalf("self-join claimed an invitee's name: %v", err)
 	}
 	// Legacy duplicates stay untouched and still block the name.
 	g := l.game(t)
-	g.Players = append(g.Players, models.Player{ID: "legacy1", Name: "Dup", CodeHash: "h1", CredentialVersion: 1}, models.Player{ID: "legacy2", Name: "dup", CodeHash: "h2", CredentialVersion: 1})
+	g.Players = append(g.Players, models.Player{ID: "legacy1", Name: "Dup Test", CodeHash: "h1", CredentialVersion: 1}, models.Player{ID: "legacy2", Name: "dup test", CodeHash: "h2", CredentialVersion: 1})
 	l.repo.Games[l.id] = g
-	if _, err := l.s.Join(ctx, l.invitation, "DUP"); !errors.Is(err, services.ErrNameTaken) {
+	if _, err := joinFull(l.s, ctx, l.invitation, "DUP Test"); !errors.Is(err, services.ErrNameTaken) {
 		t.Fatalf("legacy name: %v", err)
 	}
 	got := l.game(t)
-	if got.Players[2].Name != "Dup" || got.Players[3].Name != "dup" {
+	if got.Players[2].Name != "Dup Test" || got.Players[3].Name != "dup test" {
 		t.Fatal("historical players were renamed")
 	}
 	if len(got.Players) != 4 {
@@ -179,26 +179,32 @@ func TestJoinNamesAreUniqueAcrossAllPlayersAndNeverReclaimed(t *testing.T) {
 func TestJoinRejectsInvalidInputAndUnknownOrClosedLobbies(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	for _, name := range []string{"", "   ", "​­", strings.Repeat("a", 81), "bad\xffutf8"} {
-		if _, err := l.s.Join(ctx, l.invitation, name); !errors.Is(err, services.ErrInvalid) {
+	for _, name := range []string{"", "   ", strings.Repeat("a", 40) + " " + strings.Repeat("b", 41), "bad\xffutf8 x"} {
+		if _, err := joinFull(l.s, ctx, l.invitation, name); !errors.Is(err, services.ErrInvalid) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
-	if _, err := l.s.Join(ctx, strings.Repeat("A", 33), "Alex"); !errors.Is(err, services.ErrInvalid) {
+	// Both names are required, and a name of nothing visible has no key.
+	for _, pair := range [][2]string{{"Alex", ""}, {"", "Test"}, {" ", "Test"}, {"Alex", " \t"}, {"\u200b\u00ad", "\u200b"}, {"bad\xff", "x"}} {
+		if _, err := l.s.Join(ctx, l.invitation, pair[0], pair[1]); !errors.Is(err, services.ErrInvalid) {
+			t.Errorf("%q: %v", pair, err)
+		}
+	}
+	if _, err := joinFull(l.s, ctx, strings.Repeat("A", 33), "Alex"); !errors.Is(err, services.ErrInvalid) {
 		t.Fatalf("long invitation: %v", err)
 	}
-	if _, err := l.s.Join(ctx, "NOSUCHCD", "Alex"); !errors.Is(err, services.ErrNotFound) {
+	if _, err := joinFull(l.s, ctx, "NOSUCHCD", "Alex"); !errors.Is(err, services.ErrNotFound) {
 		t.Fatalf("unknown lobby: %v", err)
 	}
 	// 80 characters is allowed.
-	if _, err := l.s.Join(ctx, l.invitation, strings.Repeat("a", 80)); err != nil {
+	if _, err := joinFull(l.s, ctx, l.invitation, strings.Repeat("a", 40)+" "+strings.Repeat("b", 39)); err != nil {
 		t.Fatalf("80 characters: %v", err)
 	}
 	for _, status := range []string{"active", "ended"} {
 		g := l.game(t)
 		g.Status = status
 		l.repo.Games[l.id] = g
-		if _, err := l.s.Join(ctx, l.invitation, "Late"); !errors.Is(err, services.ErrLobbyClosed) {
+		if _, err := joinFull(l.s, ctx, l.invitation, "Late"); !errors.Is(err, services.ErrLobbyClosed) {
 			t.Fatalf("%s: %v", status, err)
 		}
 	}
@@ -223,7 +229,7 @@ func TestConcurrentSameNameJoinsAcrossInstancesCreateOnePlayer(t *testing.T) {
 			if i%2 == 1 {
 				svc = s2
 			}
-			_, err := svc.Join(ctx, l.invitation, name)
+			_, err := joinFull(svc, ctx, l.invitation, name)
 			mu.Lock()
 			defer mu.Unlock()
 			if err == nil {
@@ -260,7 +266,7 @@ func TestConcurrentDifferentNamesAllJoinWithUniqueStableNumbers(t *testing.T) {
 			if i%2 == 1 {
 				svc = s2
 			}
-			_, errs[i] = svc.Join(ctx, l.invitation, "Player "+string(rune('A'+i)))
+			_, errs[i] = joinFull(svc, ctx, l.invitation, "Player "+string(rune('A'+i)))
 		}()
 	}
 	wg.Wait()
@@ -288,7 +294,7 @@ func TestJoinRacingStartEitherJoinsTheFrozenRosterOrIsRefused(t *testing.T) {
 	s2 := services.NewGameService(repo)
 	l := lobbyOn(t, s1, repo)
 	for _, name := range []string{"First", "Second"} {
-		if _, err := s1.Join(ctx, l.invitation, name); err != nil {
+		if _, err := joinFull(s1, ctx, l.invitation, name); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -307,7 +313,7 @@ func TestJoinRacingStartEitherJoinsTheFrozenRosterOrIsRefused(t *testing.T) {
 			if i%2 == 1 {
 				svc = s2
 			}
-			_, errs[i] = svc.Join(ctx, l.invitation, "Late "+string(rune('A'+i)))
+			_, errs[i] = joinFull(svc, ctx, l.invitation, "Late "+string(rune('A'+i)))
 		}()
 	}
 	wg.Add(1)
@@ -347,11 +353,11 @@ func TestJoinRacingStartEitherJoinsTheFrozenRosterOrIsRefused(t *testing.T) {
 func TestJoinResultProjectionsAndRecoveryCodeShownOnce(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	other, err := l.s.Join(ctx, l.invitation, "Other")
+	other, err := joinFull(l.s, ctx, l.invitation, "Other")
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := l.s.Join(ctx, l.invitation, "Alex")
+	res, err := joinFull(l.s, ctx, l.invitation, "Alex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,11 +389,11 @@ func TestJoinResumeReturnsTheSamePlayerOnlyForAValidSameGameBearer(t *testing.T)
 	ctx := context.Background()
 	l := newLobby(t)
 	other := newLobbyOn(t, l)
-	res, err := l.s.Join(ctx, l.invitation, "Alex")
+	res, err := joinFull(l.s, ctx, l.invitation, "Alex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign, err := other.s.Join(ctx, other.invitation, "Zed")
+	foreign, err := joinFull(other.s, ctx, other.invitation, "Zed")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +433,7 @@ func newLobbyOn(t *testing.T, l lobby) lobby { return lobbyOn(t, l.s, l.repo) }
 func TestResumeKeepsTheRememberedCredentialLinkAndItsDeadline(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	res, err := l.s.Join(ctx, l.invitation, "Alex")
+	res, err := joinFull(l.s, ctx, l.invitation, "Alex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +466,7 @@ func TestResumeKeepsTheRememberedCredentialLinkAndItsDeadline(t *testing.T) {
 func TestOrganizerResetInvalidatesTheRecoveryCodeAndRememberedCredential(t *testing.T) {
 	ctx := context.Background()
 	l := newLobby(t)
-	res, err := l.s.Join(ctx, l.invitation, "Alex")
+	res, err := joinFull(l.s, ctx, l.invitation, "Alex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -507,14 +513,14 @@ func TestRegistrationThatCommitsButCannotSignInReportsItAndKeepsRecoveryPossible
 	s := services.NewGameService(repo)
 	l := lobbyOn(t, s, mem)
 	repo.fail = true
-	res, err := s.Join(ctx, l.invitation, "Alex")
+	res, err := joinFull(s, ctx, l.invitation, "Alex")
 	var incomplete *services.RegistrationIncompleteError
 	if !errors.As(err, &incomplete) || len(incomplete.RecoveryCode) != 8 || incomplete.RecoveryCode != res.RecoveryCode {
 		t.Fatalf("want an incomplete registration carrying the code, got %v", err)
 	}
 	// The player exists, so a retry is honestly refused instead of creating a second one...
 	repo.fail = false
-	if _, err := s.Join(ctx, l.invitation, "Alex"); !errors.Is(err, services.ErrNameTaken) {
+	if _, err := joinFull(s, ctx, l.invitation, "Alex"); !errors.Is(err, services.ErrNameTaken) {
 		t.Fatalf("retry: %v", err)
 	}
 	if n := len(l.game(t).Players); n != 1 {
@@ -522,7 +528,45 @@ func TestRegistrationThatCommitsButCannotSignInReportsItAndKeepsRecoveryPossible
 	}
 	// ...and the code returned in the error signs the same player in.
 	back, err := s.Login(ctx, l.invitation, incomplete.RecoveryCode, "player")
-	if err != nil || back.Game.Me.Name != "Alex" {
+	if err != nil || back.Game.Me.Name != "Alex Test" {
 		t.Fatalf("recovery after a failed sign-in: %v", err)
+	}
+}
+
+// firstLast splits a full test name on its first space; a single word gets the
+// last name "Test" so the legacy one-word fixtures stay valid joins.
+func joinFull(s *services.GameService, ctx context.Context, invitation, name string) (services.JoinResult, error) {
+	first, last := models.SplitName(name)
+	if first != "" && last == "" {
+		last = "Test"
+	}
+	return s.Join(ctx, invitation, first, last)
+}
+
+func TestPlayerViewsExposeFirstAndLastNameAndSplitLegacyNames(t *testing.T) {
+	ctx := context.Background()
+	l := newLobby(t)
+	res, err := l.s.Join(ctx, l.invitation, " Ada ", " King Lovelace ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	me := res.Game.Me
+	if me.Name != "Ada King Lovelace" || me.FirstName != "Ada" || me.LastName != "King Lovelace" {
+		t.Fatalf("me = %+v", me)
+	}
+	// Organizer-added and historical players only have a stored name: split on read.
+	g := l.game(t)
+	g.Players = append(g.Players, models.Player{ID: "legacy", Name: "Mary Jane Watson"}, models.Player{ID: "mono", Name: "Cher"})
+	l.repo.Games[l.id] = g
+	view := services.View(l.game(t), l.owner)
+	got := map[string][2]string{}
+	for _, p := range view.Players {
+		got[p.ID] = [2]string{p.FirstName, p.LastName}
+		if p.Name != models.FullName(p.FirstName, p.LastName) {
+			t.Errorf("name %q is not derived from %q %q", p.Name, p.FirstName, p.LastName)
+		}
+	}
+	if got["legacy"] != [2]string{"Mary", "Jane Watson"} || got["mono"] != [2]string{"Cher", ""} {
+		t.Fatalf("legacy split = %v", got)
 	}
 }

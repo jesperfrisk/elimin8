@@ -78,12 +78,13 @@ func nameTaken(g *models.Game, key string) bool {
 
 // Join registers a new player in an open lobby and issues their ordinary
 // admission. The caller (the HTTP layer) then issues the remember cookie.
-func (s *GameService) Join(ctx context.Context, invitation, name string) (JoinResult, error) {
+func (s *GameService) Join(ctx context.Context, invitation, firstName, lastName string) (JoinResult, error) {
 	if len(invitation) > 32 {
 		return JoinResult{}, ErrInvalid
 	}
-	name = strings.TrimSpace(name)
-	if !validText(name, 80) {
+	firstName, lastName = strings.TrimSpace(firstName), strings.TrimSpace(lastName)
+	name := models.FullName(firstName, lastName)
+	if firstName == "" || lastName == "" || !validText(name, 80) {
 		return JoinResult{}, ErrInvalid
 	}
 	key := NameKey(name)
@@ -130,7 +131,7 @@ func (s *GameService) Join(ctx context.Context, invitation, name string) (JoinRe
 		}
 		now := time.Now().UTC()
 		current.Players = append(current.Players, models.Player{
-			ID: id, Name: name, CodeHash: hash, CredentialVersion: 1, JoinedAt: &now,
+			ID: id, Name: name, FirstName: firstName, LastName: lastName, CodeHash: hash, CredentialVersion: 1, JoinedAt: &now,
 			// Players are only ever appended, so the number is stable and never reused.
 			Number: len(current.Players) + 1,
 		})
