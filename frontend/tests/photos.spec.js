@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { fitWithin, checkPhotoFile, MAX_SIDE, MAX_SOURCE_BYTES } from "../src/photoImage.js";
+import { openGameSection } from "./helpers/gameMenu.js";
 
 // ---- Pure helpers: no browser, no backend. ----
 
@@ -236,6 +237,7 @@ test("player: no photo controls once the game has ended, or for someone not in t
   const second = await browser.newContext();
   const other = await second.newPage();
   await openGame(other, { status: "active", included: false });
+  await openGameSection(other, "Me");
   await expect(other.getByRole("region", { name: "Your photo", exact: true })).toHaveCount(0);
   await second.close();
 });

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { openGameSection } from "./helpers/gameMenu.js";
 
 test("kill board lists names and status only and moves a name on elimination", async ({ browser, request }) => {
   const owner = await (await request.post("/api/games", { data: { name: `Kill board ${Date.now()}` } })).json();
@@ -40,6 +41,7 @@ test("kill board lists names and status only and moves a name on elimination", a
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(`/#/player/${owner.game.id}`);
     await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
+    await openGameSection(page, "Board");
     const panel = page.getByRole("region", { name: "Kill Board", exact: true });
     await expect(panel.getByTestId("killboard-active")).toContainText(victimName);
     await expect(panel.getByTestId("killboard-eliminated")).not.toContainText(victimName);
@@ -85,6 +87,7 @@ test("kill board moves a withdrawn player to Withdrawn live", async ({ browser, 
     const page = await context.newPage();
     await page.goto(`/#/player/${owner.game.id}`);
     await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
+    await openGameSection(page, "Board");
     const panel = page.getByRole("region", { name: "Kill Board", exact: true });
     await expect(panel.getByTestId("killboard-active")).toContainText(leaving.game.me.name);
 

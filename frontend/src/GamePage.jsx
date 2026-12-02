@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useGame } from "./useGame";
 import { CopyButton, formatDate } from "./common";
 import { OrganizerView } from "./OrganizerView";
 import { PlayerView } from "./PlayerView";
-import { PanelSlot, lobbyPanels, inGamePanels, gameOverPanels } from "./slots";
+import { PanelSlot, lobbyPanels, inGamePanels, gameOverPanels, huntPanels, teamPanels, boardPanels, mePanels } from "./slots";
+import { GameMenu, GAME_SECTIONS, useGameSection } from "./GameMenu";
 
 export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost }) {
   const { game, connection, error, refresh } = useGame(access, { onRenew, onLost });
@@ -27,6 +28,55 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
       await work();
       await refresh();
     });
+  // Active-game players get a hamburger menu (Hunt / Team / Board / Me); the Team
+  // section only exists in team games. The organizer view has no menu.
+  const menu = !organizer && active;
+  const sections = GAME_SECTIONS.filter(s => s.id !== "team" || game.me?.team);
+  const [section, selectSection] = useGameSection(access.game?.id || game.id, sections);
+  // A pending "were you eliminated?" prompt is time-critical and lives in Hunt:
+  // jump there when one arrives (a sticky banner is planned in #128).
+  const incomingId = (game.eliminations || []).find(
+    c => c.status === "pending" && c.victimId === game.me?.id,
+  )?.id;
+  useEffect(() => {
+    if (menu && incomingId) selectSection("hunt");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu, incomingId]);
+  const panelProps = { game, access, action, busy };
+  const overview = (
+    <>
+      <div className="stats">
+        <div>
+          <span>{lobby ? "Joined the lobby" : "Game participants"}</span>
+          <strong>
+            {lobby ? game.joinedCount : game.participantCount}
+          </strong>
+        </div>
+        <div>
+          <span>Game invitation code</span>
+          <div className="invitation">
+            <code>{game.invitationCode}</code>
+            <CopyButton text={game.invitationCode} />
+          </div>
+        </div>
+        <div>
+          <span>
+            {lobby ? "Ready when you are" : active ? "Started" : "Ended"}
+          </span>
+          <strong className="stat-text">
+            {lobby
+              ? "Waiting in the lobby"
+              : formatDate(active ? game.startedAt : game.endedAt)}
+          </strong>
+        </div>
+      </div>
+      <div className="board-link">
+        <span>Show this game on a TV:</span>
+        <a href={`#/board/${game.id}`} target="_blank" rel="noreferrer">Open the live board ↗</a>
+        <CopyButton text={`${location.origin}/#/board/${game.id}`} label="Copy board link" />
+      </div>
+    </>
+  );
   if (!game.createdAt) {
     return (
       <section className="panel" aria-live="polite">
@@ -105,40 +155,7 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
           </div>
         </section>
       )}
-      {!hunting && (
-      <>
-      <div className="stats">
-        <div>
-          <span>{lobby ? "Joined the lobby" : "Game participants"}</span>
-          <strong>
-            {lobby ? game.joinedCount : game.participantCount}
-          </strong>
-        </div>
-        <div>
-          <span>Game invitation code</span>
-          <div className="invitation">
-            <code>{game.invitationCode}</code>
-            <CopyButton text={game.invitationCode} />
-          </div>
-        </div>
-        <div>
-          <span>
-            {lobby ? "Ready when you are" : active ? "Started" : "Ended"}
-          </span>
-          <strong className="stat-text">
-            {lobby
-              ? "Waiting in the lobby"
-              : formatDate(active ? game.startedAt : game.endedAt)}
-          </strong>
-        </div>
-      </div>
-      <div className="board-link">
-        <span>Show this game on a TV:</span>
-        <a href={`#/board/${game.id}`} target="_blank" rel="noreferrer">Open the live board ↗</a>
-        <CopyButton text={`${location.origin}/#/board/${game.id}`} label="Copy board link" />
-      </div>
-      </>
-      )}
+      {!hunting && !menu && overview}
       {organizer ? (
         <OrganizerView
           game={game}
@@ -148,16 +165,31 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
           action={action}
           refresh={refresh}
         />
+      ) : menu ? (
+        <>
+          <GameMenu sections={sections} current={section} onSelect={selectSection} />
+          <div className="game-section" data-section={section}>
+            {section === "hunt" && (
+              <>
+                {!hunting && overview}
+                <PlayerView game={game} access={access} action={action} busy={busy} />
+                <PanelSlot panels={huntPanels} {...panelProps} />
+              </>
+            )}
+            {section === "team" && <PanelSlot panels={teamPanels} {...panelProps} />}
+            {section === "board" && <PanelSlot panels={boardPanels} {...panelProps} />}
+            {section === "me" && <PanelSlot panels={mePanels} {...panelProps} />}
+          </div>
+        </>
       ) : (
         <PlayerView game={game} access={access} action={action} busy={busy} />
       )}
-      <PanelSlot
-        panels={lobby ? lobbyPanels : active ? inGamePanels : gameOverPanels}
-        game={game}
-        access={access}
-        action={action}
-        busy={busy}
-      />
+      {!menu && (
+        <PanelSlot
+          panels={lobby ? lobbyPanels : active ? inGamePanels : gameOverPanels}
+          {...panelProps}
+        />
+      )}
     </>
   );
 }
