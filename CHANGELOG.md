@@ -15,6 +15,16 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Fixed
 
+- The "Were you eliminated?" confirmation is no longer easy to miss (#128, part of #118,
+  a playtest bug): the inline prompt far down the page is replaced by a banner pinned to
+  the top of every game screen (Hunt, Team, Board, Me) while a claim against the player is
+  pending. It has **Accept** and **Decline** right in it, appears live over MQTT and is
+  there on load or when the app is opened later, announces itself through an always-present
+  `aria-live="assertive"` region, vibrates the phone once per claim where supported, shows
+  an answer error inside the banner (the claim stays open) and disappears when the claim is
+  answered or cancelled. Dark red with white text, equal-weight buttons, fully visible at
+  360px without covering the menu button. The hamburger-menu stopgap that jumped to Hunt
+  when a claim arrived is removed.
 - Team games ended too early (#121, part of #118): a team holding a majority no longer wins while another team still has active players. When no team-safe circle exists, hunters use fallback targeting (the killer inherits the victim's victim unless a teammate, otherwise the living opponent with the fewest hunters; ties go to the lowest player number), so several hunters may share a victim. The game ends only when one team remains. No API shape change.
 
 ### Added
