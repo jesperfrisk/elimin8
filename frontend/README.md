@@ -45,6 +45,7 @@ make frontend-build
 | `MissionPresets.jsx`, `missionPresetCatalog.js` | Optional built-in mission picker; selected tasks become ordinary game-local missions through the existing API |
 | `Teams.jsx`, `Timer.jsx`, `Withdrawal.jsx`, `KillBoard.jsx`, `Results.jsx` | Shipped Phase 1 team setup, countdown, confirmed withdrawal, authenticated status board and final results |
 | `slots.jsx` | Extension points for new panels (below) |
+| `GameMenu.jsx` | Hamburger menu + section state for active-game players (Hunt / Team / Board / Me) |
 | `common.jsx` | Shared helpers: `PageHeading`, `CopyButton`, `formatDate` |
 | `Board.jsx`, `board.css`, `boardLayout.js` | Public live board (`#/board/<gameId>`), its skin, and pure layout helpers (tile fitting, initials, avatar colour) |
 | `Recap.jsx`, `recap.css`, `recapData.js` | Post-game recap (winner, leaderboard, timeline, awards, summary) shown on the board and game pages once a game has ended |
@@ -63,7 +64,7 @@ Game features use their own component plus an import and an entry in `src/slots.
 | `inGamePanels` | `game.status === "active"` | withdrawal, Kill Board, countdown |
 | `gameOverPanels` | `game.status === "ended"` | results |
 
-Panels render below the existing game content for every viewer and receive `game`, `access`, `action` and `busy` (see the comment in `slots.jsx`). A panel checks `access.role` itself and returns `null` when it has nothing to show. Lobby panels are Timer and Teams; active-game panels add Withdrawal and KillBoard; the ended-game slot renders Results.
+Panels render below the existing game content for every viewer and receive `game`, `access`, `action` and `busy` (see the comment in `slots.jsx`). A panel checks `access.role` itself and returns `null` when it has nothing to show. Lobby panels are Timer and Teams; active-game panels add Withdrawal and KillBoard; the ended-game slot renders Results. For active-game players the panels are split across menu sections instead (`huntPanels`, `teamPanels`, `boardPanels`, `mePanels` in `slots.jsx`); add new in-game panels to one of those.
 
 ## Available Experience
 

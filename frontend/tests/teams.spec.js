@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { givePlayersPhotos } from "./helpers/photos.js";
 import { openStartModal } from "./helpers/startModal.js";
+import { openGameSection } from "./helpers/gameMenu.js";
 
 test("organizer sets up teams in the start modal, player sees only their own team", async ({ page, browser, request }) => {
   await page.goto("/#/organizer");
@@ -53,6 +54,7 @@ test("organizer sets up teams in the start modal, player sees only their own tea
       if (r.url().includes(`/api/games/${owner.game.id}`)) responses.push(await r.text().catch(() => ""));
     });
     await playerPage.goto(`/#/player/${owner.game.id}`);
+    await openGameSection(playerPage, "Team");
     const own = playerPage.getByRole("region", { name: "Your team" });
     await expect(own.getByRole("heading", { name: "Your team: Red Rockets" })).toBeVisible();
     for (const id of red.playerIds) {
