@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 )
 
 type seeder struct {
@@ -214,7 +215,8 @@ func (s *seeder) ensurePlayer(ctx context.Context, g *seedGame, view gameView, n
 		return err
 	}
 	var joined admission
-	err := s.api.call(ctx, http.MethodPost, "/api/join", "", map[string]string{"invitationCode": g.Invitation, "name": name}, &joined)
+	firstName, lastName := splitName(name)
+	err := s.api.call(ctx, http.MethodPost, "/api/join", "", map[string]string{"invitationCode": g.Invitation, "firstName": firstName, "lastName": lastName}, &joined)
 	if failure, ok := err.(*apiFailure); ok && failure.code == "registration_incomplete" && failure.recoveryCode != "" {
 		// The server committed registration and supplied the otherwise once-only code.
 		// Persist it before asking for a separate admission, never include it in an error.
@@ -324,4 +326,11 @@ func (s *seeder) ensureTeams(ctx context.Context, g *seedGame, view gameView, da
 		return nil
 	}
 	return s.api.call(ctx, http.MethodPut, gamePath(g)+"/teams", g.Owner.Token, map[string]any{"teams": desired}, nil)
+}
+
+// splitName turns a seed player's "First Last" display name into the join
+// API's two required fields, splitting on the first space.
+func splitName(name string) (first, last string) {
+	first, last, _ = strings.Cut(strings.TrimSpace(name), " ")
+	return first, strings.TrimSpace(last)
 }

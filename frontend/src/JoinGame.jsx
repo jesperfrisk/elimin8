@@ -7,10 +7,10 @@ import "./join-game.css";
 const normalized = (code) => code.trim().toUpperCase().replace(/[\s-]/g, "");
 
 function joinMessage(error) {
-  if (error.code === "name_taken") return "That display name is already taken. Choose another name. If this is your player, use your private code to return; a name cannot reclaim it.";
+  if (error.code === "name_taken") return "That name is already taken. Check the spelling of your first and last name. If this is your player, use your private code to return; a name cannot reclaim it.";
   if (error.code === "lobby_closed") return "This lobby is closed to new players. You can still return with your private player code.";
   if (error.status === 429) return "Too many attempts. Wait a minute and try again.";
-  if (error.status === 404 || error.status === 400) return "Check the lobby code and display name, then try again.";
+  if (error.status === 404 || error.status === 400) return "Check the lobby code and that both first and last name are filled in, then try again.";
   if (!error.status || error.status >= 500) return "We could not confirm whether registration finished. Check your connection, then try opening this lobby again to resume. If your name is taken, use your saved recovery code or ask the organizer to reset it; do not register another name just to retry.";
   return error.message;
 }
@@ -87,11 +87,12 @@ export function JoinGame({ invitationCode = "", admitted }) {
   return (
     <section className="panel narrow join-game" aria-labelledby="join-heading">
       <h2 id="join-heading">Join a game</h2>
-      <p>Enter your lobby's shared code and choose a display name that is unique in this game.</p>
+      <p>Enter your lobby's shared code and enter your first name and surname. Together they must be unique in this game.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <form aria-label="Join a game" aria-busy={busy} onSubmit={(event) => {
         event.preventDefault();
-        const name = new FormData(event.currentTarget).get("name");
+        const form = new FormData(event.currentTarget);
+        const firstName = form.get("firstName"), lastName = form.get("lastName");
         perform(async () => {
           // Read metadata again at submission, before creating any identity.
           const entry = readRemembered().find((item) => normalized(item.invitationCode) === code);
@@ -100,7 +101,7 @@ export function JoinGame({ invitationCode = "", admitted }) {
             return;
           }
           try {
-            const access = await request("/api/join", { method: "POST", body: { invitationCode: code, name } });
+            const access = await request("/api/join", { method: "POST", body: { invitationCode: code, firstName, lastName } });
             const { recoveryCode, ...admission } = access;
             if (recoveryCode) {
               rememberGame(admission);
@@ -128,8 +129,11 @@ export function JoinGame({ invitationCode = "", admitted }) {
           </div>
         ) : (
           <>
-            <label>Display name
-              <input name="name" required maxLength={80} autoComplete="nickname" disabled={busy} />
+            <label>First name
+              <input name="firstName" required maxLength={79} autoComplete="given-name" disabled={busy} />
+            </label>
+            <label>Last name
+              <input name="lastName" required maxLength={79} autoComplete="family-name" disabled={busy} />
             </label>
             {known && <p className="muted">You are registering a separate player on this shared device. The remembered sign-in for this lobby will switch to the new player.</p>}
             <button disabled={busy}>{busy ? "Joining…" : "Join game"}</button>

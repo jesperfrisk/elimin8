@@ -6,6 +6,8 @@ import "time"
 type ParticipantView struct {
 	ID           string     `json:"id"`
 	Name         string     `json:"name"`
+	FirstName    string     `json:"firstName"`
+	LastName     string     `json:"lastName"`
 	Status       string     `json:"status"` // active | eliminated | withdrawn
 	EliminatedAt *time.Time `json:"eliminatedAt,omitempty"`
 }
@@ -13,6 +15,8 @@ type ParticipantView struct {
 type PlayerView struct {
 	ID           string      `json:"id"`
 	Name         string      `json:"name"`
+	FirstName    string      `json:"firstName"`
+	LastName     string      `json:"lastName"`
 	JoinedAt     *time.Time  `json:"joinedAt"`
 	Included     bool        `json:"included"`
 	Status       string      `json:"status,omitempty"` // set for participants once the game has started
@@ -36,8 +40,10 @@ type WinnerView struct {
 
 // VictimView exposes identity only, never the victim's private assignments.
 type VictimView struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
 }
 
 type GameView struct {

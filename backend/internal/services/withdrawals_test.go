@@ -126,7 +126,7 @@ func TestWithdrawalTransfersAssignmentsWithoutAKill(t *testing.T) {
 			encoded, _ := json.Marshal(p)
 			var fields map[string]any
 			_ = json.Unmarshal(encoded, &fields)
-			if len(fields) != 3 || fields["id"] == nil || fields["name"] == nil || fields["status"] == nil {
+			if len(fields) != 5 || fields["id"] == nil || fields["name"] == nil || fields["status"] == nil {
 				t.Fatalf("participant leaks fields: %s", encoded)
 			}
 		}

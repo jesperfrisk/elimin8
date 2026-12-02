@@ -5,6 +5,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Changed
+
+- Players now join with a required first name and surname (#122, part of #118). `POST /api/join` takes `firstName` and `lastName` (the bare `name` field is gone; 80 characters together, each non-empty) and the stored/displayed `name` is the derived "First Last". Player, participant and victim views gain `firstName`/`lastName` next to `name` (nothing new is exposed to anyone who could not already see the name). Existing players stored with only a name are split on the first space when read, so no migration is needed. The join form has two fields; the seed tool and Playwright join helpers use the new payload.
+
 ### Fixed
 
 - Team games ended too early (#121, part of #118): a team holding a majority no longer wins while another team still has active players. When no team-safe circle exists, hunters use fallback targeting (the killer inherits the victim's victim unless a teammate, otherwise the living opponent with the fewest hunters; ties go to the lowest player number), so several hunters may share a victim. The game ends only when one team remains. No API shape change.

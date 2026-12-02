@@ -22,7 +22,7 @@ test("kill board lists names and status only and moves a name on elimination", a
   // API: exact keys, everyone active, sorted by name; organizer and players may read it.
   for (const viewer of [owner, observer]) {
     const { entries } = await board(viewer);
-    expect(entries.map(e => e.name)).toEqual(["Alice", "Bob", "Charlie", "Dana"]);
+    expect(entries.map(e => e.name)).toEqual(["Alice Tester", "Bob Tester", "Charlie Tester", "Dana Tester"]);
     for (const e of entries) {
       expect(Object.keys(e).sort()).toEqual(["id", "name", "status"]);
       expect(e.status).toBe("active");
@@ -49,7 +49,7 @@ test("kill board lists names and status only and moves a name on elimination", a
     await expect(panel.getByTestId("killboard-eliminated")).toContainText(victimName);
     await expect(panel.getByTestId("killboard-active")).not.toContainText(victimName);
     const { entries } = await board(observer);
-    expect(entries.map(e => e.name)).toEqual(["Alice", "Bob", "Charlie", "Dana"]);
+    expect(entries.map(e => e.name)).toEqual(["Alice Tester", "Bob Tester", "Charlie Tester", "Dana Tester"]);
     expect(entries.find(e => e.id === victim.game.me.id).status).toBe("eliminated");
     expect(errors).toEqual([]);
   } finally {

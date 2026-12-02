@@ -79,7 +79,7 @@ func TestVictimPrivacyPersistenceAndCodeReset(t *testing.T) {
 		data, _ := json.Marshal(me.Victim)
 		var fields map[string]any
 		_ = json.Unmarshal(data, &fields)
-		if len(fields) != 2 || fields["id"] == nil || fields["name"] == nil {
+		if len(fields) != 4 || fields["id"] == nil || fields["name"] == nil {
 			t.Fatalf("victim exposes more than identity: %s", data)
 		}
 	}

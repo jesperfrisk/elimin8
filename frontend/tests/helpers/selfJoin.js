@@ -1,11 +1,25 @@
 // Pass Playwright's isolated `request` fixture, not page.request/context.request:
 // joining issues a remember cookie and must not sign a browser into a fixture.
 // Admissions and recovery codes stay in test memory; this helper writes no storage.
+// The join API takes firstName + lastName. Fixtures keep passing one string:
+// it is split on the first space, and a single word gets the last name "Tester".
+export function splitFixtureName(name) {
+  const [firstName, ...rest] = name.trim().split(/\s+/);
+  return { firstName, lastName: rest.join(" ") || "Tester" };
+}
+
+// Fill the join form's two name fields from one "First Last" string.
+export async function fillName(scope, name) {
+  const { firstName, lastName } = splitFixtureName(name);
+  await scope.getByLabel("First name", { exact: true }).fill(firstName);
+  await scope.getByLabel("Last name", { exact: true }).fill(lastName);
+}
+
 export async function selfJoin(request, invitationCode, name) {
   let response;
   try {
     response = await request.post("/api/join", {
-      data: { invitationCode, name },
+      data: { invitationCode, ...splitFixtureName(name) },
     });
   } catch {
     throw new Error(`Self-join setup for ${JSON.stringify(name)} could not reach /api/join`);
