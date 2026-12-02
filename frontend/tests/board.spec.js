@@ -158,8 +158,11 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
     ]);
     const boardCalls = requests.filter(r => r.url.startsWith("/api/"));
     expect(boardCalls.length).toBeGreaterThan(0);
+    // Player photos render as <img> and hit the deliberately anonymous photo
+    // endpoint; allow only this game's photo paths (auth is still asserted).
+    const photoPath = new RegExp(`^/api/games/${id}/photos/[^/]+$`);
     for (const call of boardCalls) {
-      expect(publicPaths.has(call.url)).toBe(true);
+      expect(publicPaths.has(call.url) || photoPath.test(call.url)).toBe(true);
       expect(call.auth).toBe(false);
     }
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
