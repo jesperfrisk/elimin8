@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { fitGrid, initials, avatarHue, statusLabel, TILE_ASPECT } from "../src/boardLayout.js";
 
@@ -90,6 +91,7 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
     await expect(page.getByRole("listitem")).toHaveCount(0);
 
     // Starting the game shows tiles with no reload: only MQTT can deliver this.
+    await givePlayersPhotos(request, base, auth(owner));
     expect((await request.post(`${base}/start`, { headers: auth(owner) })).status()).toBe(200);
     const tiles = page.getByRole("list", { name: "Players" }).getByRole("listitem");
     await expect(tiles).toHaveCount(4);

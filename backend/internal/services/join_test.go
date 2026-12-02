@@ -321,6 +321,7 @@ func TestJoinRacingStartEitherJoinsTheFrozenRosterOrIsRefused(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		time.Sleep(4 * time.Millisecond)
+		l.repo.PhotographJoined(l.owner.GameID)
 		startErr = s2.Transition(ctx, l.owner, "start")
 	}()
 	wg.Wait()

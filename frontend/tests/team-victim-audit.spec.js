@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 for (const mode of ["elimination", "withdrawal", "mixed"]) {
@@ -22,6 +23,7 @@ for (const mode of ["elimination", "withdrawal", "mixed"]) {
       expect((await request.patch(`${base}/settings`, { headers, data: { mode: "team" } })).ok()).toBe(true);
       const teams = [0, 1, 2].map(i => ({ name: `Team ${i}`, playerIds: roster.players.slice(i * 2, i * 2 + 2).map(p => p.id) }));
       expect((await request.put(`${base}/teams`, { headers, data: { teams } })).ok()).toBe(true);
+      await givePlayersPhotos(request, base, headers);
       expect((await request.post(`${base}/start`, { headers })).ok()).toBe(true);
       const teamFor = Object.fromEntries(teams.flatMap(t => t.playerIds.map(id => [id, t.name])));
       const byId = Object.fromEntries(players.map(p => [p.game.me.id, p]));
@@ -94,6 +96,7 @@ for (const path of ["elimination", "withdrawal"]) {
         { name: "Blue Bandits", playerIds: [bobAccess.game.me.id] },
       ];
       expect((await request.put(`${base}/teams`, { headers, data: { teams } })).ok()).toBe(true);
+      await givePlayersPhotos(request, base, headers);
       expect((await request.post(`${base}/start`, { headers })).ok()).toBe(true);
 
       // Before the end: no winner and no other team's name in any player response.

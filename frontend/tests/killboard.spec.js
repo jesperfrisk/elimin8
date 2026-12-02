@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("kill board lists names and status only and moves a name on elimination", async ({ browser, request }) => {
@@ -9,6 +10,7 @@ test("kill board lists names and status only and moves a name on elimination", a
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();
@@ -67,6 +69,7 @@ test("kill board moves a withdrawn player to Withdrawn live", async ({ browser, 
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();

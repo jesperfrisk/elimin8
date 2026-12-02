@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { startIndividualViaModal } from "./helpers/startModal.js";
 
 test("organizer sets and clears the time limit, and everyone sees a countdown once started", async ({ page, request }) => {
   await page.goto("/#/organizer");
@@ -22,8 +23,7 @@ test("organizer sets and clears the time limit, and everyone sees a countdown on
   await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob"]);
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
   await expect(page.getByRole("row").filter({ hasText: "Bob" }).getByText("Joined", { exact: true })).toBeVisible();
-  page.on("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Start game" }).click();
+  await startIndividualViaModal(page, request, base, headers);
   await expect(page.getByTestId("countdown")).toHaveText(/^00:(29|30):\d\d$/);
 
   const rejected = await request.put(`${base}/timer`, { headers, data: { durationMinutes: 5 } });

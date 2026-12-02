@@ -44,7 +44,7 @@ func joinPlayers(t *testing.T, s *services.GameService, game models.Admission, p
 }
 
 func TestLifecycleAndPrivacy(t *testing.T) {
-	s, _, game, owner, players := setup(t)
+	s, repo, game, owner, players := setup(t)
 	ctx := context.Background()
 	joined, err := s.Login(ctx, strings.ToLower(game.Game.InvitationCode), players[0].Code, "player")
 	if err != nil {
@@ -78,6 +78,7 @@ func TestLifecycleAndPrivacy(t *testing.T) {
 		t.Fatal(err)
 	}
 	joinPlayers(t, s, game, additional)
+	repo.PhotographJoined(owner.GameID)
 	if err = s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -156,6 +157,7 @@ func TestStartHoldsLockUntilCommitted(t *testing.T) {
 		}
 	}
 	started := make(chan error, 1)
+	repo.PhotographJoined(owner.GameID)
 	go func() { started <- s.Transition(ctx, owner, "start") }()
 	<-entered
 	joined := make(chan error, 1)
@@ -198,11 +200,13 @@ func TestOtherInstanceJoinForcesStartToRetry(t *testing.T) {
 		}
 	}
 	started := make(chan error, 1)
+	repo.PhotographJoined(owner.GameID)
 	go func() { started <- s.Transition(ctx, owner, "start") }()
 	<-entered
 	if _, err := other.Login(ctx, game.Game.InvitationCode, late[0].Code, "player"); err != nil {
 		t.Fatal(err)
 	}
+	repo.PhotographJoined(owner.GameID)
 	close(release)
 	if err := <-started; err != nil {
 		t.Fatal(err)

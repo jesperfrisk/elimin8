@@ -140,6 +140,24 @@ func TestPersistedLegacyRecoveryExclusionAssignmentsAndLateAdmission(t *testing.
 	if w = e.do("POST", "/api/games/"+e.id+"/missions", map[string]any{"texts": []string{"Get a high-five."}}, owner); w.Code != 201 {
 		t.Fatal(w.Code)
 	}
+	// Photo gate: both joined players lack a photo; the unjoined legacy record
+	// is not listed and does not need one.
+	w = e.do("POST", "/api/games/"+e.id+"/start", nil, owner)
+	if w.Code != 409 {
+		t.Fatalf("start without photos = %d", w.Code)
+	}
+	gate := decode(t, w)
+	missing, _ := gate["missingPhotos"].([]any)
+	if len(missing) != 2 || gate["error"] == "" {
+		t.Fatalf("missing photo list = %v", gate)
+	}
+	for _, m := range missing {
+		entry := m.(map[string]any)
+		if entry["id"] == "" || entry["name"] == "" || entry["id"] == old[1].ID {
+			t.Fatalf("unexpected missing photo entry %v", entry)
+		}
+	}
+	e.repo.PhotographJoined(e.id)
 	if w = e.do("POST", "/api/games/"+e.id+"/start", nil, owner); w.Code != 200 {
 		t.Fatal(w.Code)
 	}

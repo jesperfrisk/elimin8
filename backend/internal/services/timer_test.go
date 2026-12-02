@@ -43,6 +43,7 @@ func TestTimerSetClearBoundsAndLobbyOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	joinPlayers(t, s, admission, players)
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +70,7 @@ func TestTimerExpiresOnceLazilyAndBlocksEliminations(t *testing.T) {
 	if err := s.SetTimer(ctx, owner, intp(10)); err != nil {
 		t.Fatal(err)
 	}
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +132,7 @@ func TestTimerLazyExpiryOnReadPublishesUpdate(t *testing.T) {
 	}
 	joinPlayers(t, s, admission, players)
 	_ = s.SetTimer(ctx, owner, intp(1))
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}

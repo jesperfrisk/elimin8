@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { nextRenewalDelay, sessionFailure, RENEW_LEAD_MS, MIN_RENEW_DELAY_MS } from "../src/rememberedGames.js";
 
@@ -318,6 +319,7 @@ test("eliminated and ended players still restore, and a removed game needs the c
   await signIn(page, game, alice);
   const aliceToken = (await tabAccess(page))[0].token;
   await request.post(`${game.base}/missions`, { headers: auth(game.owner.token), data: { texts: ["One", "Two", "Three"] } });
+  await givePlayersPhotos(request, game.base, auth(game.owner.token));
   expect((await request.post(`${game.base}/start`, { headers: auth(game.owner.token) })).status()).toBe(200);
   // Whoever hunts Alice eliminates her; she confirms.
   let hunter;

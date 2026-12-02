@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("assigned target only, mutual confirmation via MQTT, decline, transfer, reconnect, and final survivor", async ({ browser, request }, testInfo) => {
@@ -9,6 +10,7 @@ test("assigned target only, mutual confirmation via MQTT, decline, transfer, rec
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const killer = players[0];

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { selfJoin, fillName } from "./helpers/selfJoin.js";
+import { startIndividualViaModal } from "./helpers/startModal.js";
 import mqtt from "mqtt";
 
 test("mobile navigation and entry forms fit the viewport", async ({ page }, testInfo) => {
@@ -69,8 +70,8 @@ test("manual player self-join, organizer roster, and live start/end", async ({
     ).toBeVisible();
     // Disconnect before the start: reconnect must recover state without polling.
     await playerContext.setOffline(true);
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Start game" }).click();
+    const access = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
+    await startIndividualViaModal(page, request, `/api/games/${access.game.id}`, { Authorization: `Bearer ${access.token}` });
     await expect(page.getByText("Game active", { exact: true })).toBeVisible();
     await playerContext.setOffline(false);
     await expect(
