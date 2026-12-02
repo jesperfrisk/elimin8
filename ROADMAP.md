@@ -120,4 +120,5 @@ Playtest fixes (#118):
 - [x] Download and share the lobby QR code as a PNG (#120).
 - [x] Team games no longer end early on a majority: fallback targeting (shared victims, least-hunted opponent) until one team remains (#121).
 - [x] Players must give a first name and surname (#122): `POST /api/join` takes `firstName`/`lastName`; `name` stays the derived "First Last" and legacy stored names are split on read. The join form shows two fields; the one-screen join redesign is a separate ticket.
+- [x] One-screen join (#124): names, optional photo, recovery code and **Continue to game** on a single screen; lobby nag "Add a photo so your hunter can find you" for players without a photo.
 - [x] Teams and their members on the final results (#123): `GET /api/games/{id}/result` and the recap gain `teams` (winners first; per member photo, kills, survived / eliminated by / withdrew) for ended team games only; team cards on the results screen (player and organizer) and the TV recap.
