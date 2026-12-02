@@ -161,13 +161,13 @@ func TestTransferForcedRepair(t *testing.T) {
 	assertTeamCircle(t, g)
 }
 
-func TestTransferNoValidAssignmentEndsGameForMajorityTeam(t *testing.T) {
+func TestTransferNoValidAssignmentKeepsPlayingWithFallbackTargets(t *testing.T) {
 	now := time.Now()
 	mk := func(id, team, victim string) models.Player {
 		return models.Player{ID: id, TeamID: team, VictimID: victim, JoinedAt: &now}
 	}
-	// A,A,B,C: b1 killed by a1 leaves A,A,C: no safe circle exists, so team A
-	// holds an unbeatable majority and wins immediately (winner ticket, #19).
+	// A,A,B,C: b1 killed by a1 leaves A,A,C: no safe circle exists but several
+	// teams remain, so the game continues and both A players hunt c1 (#121).
 	g := &models.Game{Mode: models.ModeTeam, Players: []models.Player{
 		mk("a1", "A", "b1"), mk("b1", "B", "a2"), mk("a2", "A", "c1"), mk("c1", "C", "a1"),
 	}}
@@ -176,7 +176,7 @@ func TestTransferNoValidAssignmentEndsGameForMajorityTeam(t *testing.T) {
 	if ValidAssignmentExists(g) {
 		t.Fatal("expected no valid assignment")
 	}
-	if g.Status != "ended" || g.WinnerKind != "team" || g.WinnerID != "A" || g.EndReason != "survival" {
-		t.Fatalf("majority team did not win: status=%s kind=%s winner=%s reason=%s", g.Status, g.WinnerKind, g.WinnerID, g.EndReason)
+	if g.Status != "active" || g.Players[0].VictimID != "c1" || g.Players[2].VictimID != "c1" || g.Players[3].VictimID == "" {
+		t.Fatalf("fallback targeting wrong: %+v", g.Players)
 	}
 }

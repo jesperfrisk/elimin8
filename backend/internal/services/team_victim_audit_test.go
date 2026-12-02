@@ -33,8 +33,8 @@ func TestAuditTeammateVictims(t *testing.T) {
 			}
 			// Team mode always ends with a winning team, even when a single player
 			// is left: that player's team holds all of the remaining players.
-			if g.WinnerKind != winnerTeam || counts[g.WinnerID]*2 <= len(living) {
-				t.Fatalf("%s: game ended without an unbeatable winning team (kind=%q id=%q)", context, g.WinnerKind, g.WinnerID)
+			if g.WinnerKind != winnerTeam || counts[g.WinnerID] != len(living) {
+				t.Fatalf("%s: game ended before a single team remained (kind=%q id=%q)", context, g.WinnerKind, g.WinnerID)
 			}
 			for _, p := range living {
 				if p.VictimID != "" {
@@ -43,7 +43,6 @@ func TestAuditTeammateVictims(t *testing.T) {
 			}
 			return
 		}
-		hunters := map[string]int{}
 		for _, p := range living {
 			v := living[p.VictimID]
 			if v == nil || p.ID == v.ID {
@@ -52,25 +51,10 @@ func TestAuditTeammateVictims(t *testing.T) {
 			if p.TeamID == v.TeamID {
 				t.Fatalf("%s: TEAMMATE VICTIM %s -> %s, team %s", context, p.ID, v.ID, p.TeamID)
 			}
-			hunters[v.ID]++
 			view := View(g, models.Access{GameID: g.ID, PlayerID: p.ID})
 			if view.Me == nil || view.Me.Victim == nil || view.Me.Victim.ID != v.ID {
 				t.Fatalf("%s: player view disagrees with assignment", context)
 			}
-		}
-		var first string
-		for id := range living {
-			first = id
-			if hunters[id] != 1 {
-				t.Fatalf("%s: %s has %d hunters", context, id, hunters[id])
-			}
-		}
-		seen := map[string]bool{}
-		for id := first; !seen[id]; id = living[id].VictimID {
-			seen[id] = true
-		}
-		if len(seen) != len(living) {
-			t.Fatalf("%s: disconnected circles", context)
 		}
 	}
 	var visit func(int, int, []int)

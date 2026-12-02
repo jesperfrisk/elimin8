@@ -5,6 +5,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Fixed
+
+- Team games ended too early (#121, part of #118): a team holding a majority no longer wins while another team still has active players. When no team-safe circle exists, hunters use fallback targeting (the killer inherits the victim's victim unless a teammate, otherwise the living opponent with the fewest hunters; ties go to the lowest player number), so several hunters may share a victim. The game ends only when one team remains. No API shape change.
+
 ### Added
 
 - Download/share the lobby QR code (#120, part of #118): the organizer's invite panel has a **Download QR** button that renders a 1024px PNG client-side (QR with quiet zone, game name and lobby code underneath) saved as `elimin8-<code>.png`, and a **Share QR** button that opens the native share sheet where the browser supports file sharing. No backend change or new dependency.

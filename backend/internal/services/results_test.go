@@ -172,9 +172,10 @@ func TestSurvivalResultIndividualAndTeam(t *testing.T) {
 		t.Fatalf("standings = %+v", result.Standings)
 	}
 
-	// A team that wins by majority is a team winner with team standings.
+	// The last team standing is a team winner with team standings.
 	ts, trepo, ta := teamGameRepo(t, []string{"A", "B", "A", "B"})
 	confirmKill(t, ts, ta[0], ta[1], "1")
+	confirmKill(t, ts, ta[0], ta[3], "3")
 	tg, _ := trepo.Get(ctx, ta[0].GameID)
 	tr, err := services.ResultOf(tg)
 	if err != nil {
@@ -183,7 +184,7 @@ func TestSurvivalResultIndividualAndTeam(t *testing.T) {
 	if tr.Reason != "survival" || len(tr.Winners) != 1 || tr.Winners[0] != (models.ResultWinner{Kind: "team", ID: "A", Name: "Team A"}) {
 		t.Fatalf("team survival result = %+v", tr)
 	}
-	if got := killsOf(tr); got["Team A"] != 1 || got["Team B"] != 0 || len(tr.Standings) != 2 {
+	if got := killsOf(tr); got["Team A"] != 2 || got["Team B"] != 0 || len(tr.Standings) != 2 {
 		t.Fatalf("team standings = %+v", tr.Standings)
 	}
 }
