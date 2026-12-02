@@ -75,14 +75,14 @@ test("manual player self-join, organizer roster, and live start/end", async ({
     await expect(page.getByText("Game active", { exact: true })).toBeVisible();
     await playerContext.setOffline(false);
     await expect(
-      player.getByRole("heading", { name: "The game is on." }),
+      player.getByRole("heading", { name: "The game is on" }),
     ).toBeVisible({ timeout: 20000 });
     const lateJoin = await request.post("/api/join", { data: { invitationCode: invitation, firstName: "Late", lastName: "Player" } });
     expect(lateJoin.status()).toBe(409);
     expect((await lateJoin.json()).code).toBe("lobby_closed");
     await player.reload();
     await expect(
-      player.getByRole("heading", { name: "The game is on." }),
+      player.getByRole("heading", { name: "The game is on" }),
     ).toBeVisible();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "End game", exact: true }).click();

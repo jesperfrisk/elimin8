@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { withoutOwnVictimTeam } from "./helpers/teamPrivacy.js";
 
 for (const mode of ["elimination", "withdrawal", "mixed"]) {
   test(`teammate victims stay impossible through ${mode} transfers`, async ({ request, browser }) => {
@@ -104,7 +105,8 @@ for (const path of ["elimination", "withdrawal"]) {
         const view = await get(a);
         expect(view.winner ?? null).toBeNull();
         expect(view.teams).toBeUndefined();
-        expect(JSON.stringify(view)).not.toContain(a === aliceAccess ? "Blue Bandits" : "Red Rockets");
+        // Only me.victim.teamName (the hunter's own victim's team, #125) may name a team.
+        expect(withoutOwnVictimTeam(view)).not.toContain(a === aliceAccess ? "Blue Bandits" : "Red Rockets");
       }
 
       if (path === "elimination") {

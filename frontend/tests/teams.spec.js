@@ -3,6 +3,7 @@ import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { givePlayersPhotos } from "./helpers/photos.js";
 import { openStartModal } from "./helpers/startModal.js";
 import { openGameSection } from "./helpers/gameMenu.js";
+import { withoutOwnVictimTeam } from "./helpers/teamPrivacy.js";
 
 test("organizer sets up teams in the start modal, player sees only their own team", async ({ page, browser, request }) => {
   await page.goto("/#/organizer");
@@ -61,7 +62,8 @@ test("organizer sets up teams in the start modal, player sees only their own tea
       if (id !== member.game.me.id) await expect(own).toContainText(names[id]);
     }
     await expect(playerPage.getByText(other.name)).toHaveCount(0);
-    expect(responses.some(b => b.includes(other.name))).toBe(false);
+    // The hunter's own victim card may name the victim's team (#125); nothing else may.
+    expect(responses.some(b => withoutOwnVictimTeam(b).includes(other.name))).toBe(false);
   } finally {
     await context.close();
   }

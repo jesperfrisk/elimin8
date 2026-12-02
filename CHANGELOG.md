@@ -15,6 +15,7 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Fixed
 
+- Playwright specs left stale by the playtest redesign are updated to the intended behaviour (#139, part of #118): the withdrawal spec expects participant entries with `firstName`/`lastName`, the self-join spec waits for the hunt heading "The game is on", and the team specs (`teams`, `team-victim-audit`) allow only `me.victim.teamName` (via `tests/helpers/teamPrivacy.js`, mirroring Go `TestTeamPrivacy`) while still failing on a team name anywhere else, and the board spec allows only this game's anonymous photo requests (`/api/games/{id}/photos/{photoId}`) alongside the public board paths. Tests only; not run against the Docker stack, so confirm with `make frontend-test`.
 - The "Were you eliminated?" confirmation is no longer easy to miss (#128, part of #118,
   a playtest bug): the inline prompt far down the page is replaced by a banner pinned to
   the top of every game screen (Hunt, Team, Board, Me) while a claim against the player is

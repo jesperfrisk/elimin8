@@ -126,3 +126,4 @@ Playtest fixes (#118):
 - [x] Start game modal (#126): organizer chooses Individual or Teams (randomize with reshuffle, or assign manually) in one modal; the server refuses to start while a joined player lacks a photo (409 with `missingPhotos`). Removing a player from the modal is not possible yet (no remove-player endpoint).
 - [x] Sticky "Were you eliminated?" banner (#128): pinned to the top of every game screen with Accept and Decline in it, live over MQTT, on load, `aria-live`, vibration where supported; replaces the inline prompt.
 - [x] Hamburger menu for the active game (#127): Hunt (default), Team (team games only), Board and Me sections for players; lobby, finished and organizer screens unchanged.
+- [x] Stale Playwright specs fixed (#139): withdrawal, games, teams and team-victim-audit updated for the redesign (static check only; run `make frontend-test` to confirm).
