@@ -3,3 +3,12 @@
 .join-game .join-remembered { min-width: 0; }
 .join-game .actions > button { max-width: 100%; white-space: normal; }
 .join-game .alert { overflow-wrap: anywhere; }
+.join-game .join-photo { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin: 1rem 0; min-width: 0; }
+.join-game .join-photo-preview { position: relative; width: 6rem; aspect-ratio: 3 / 4; flex: none; border-radius: 12px; overflow: hidden; border: 2px solid var(--accent); background: var(--surface); display: grid; place-items: center; font-size: 2rem; }
+.join-game .join-photo-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.join-game .join-photo-actions { flex: 1 1 12rem; min-width: 0; }
+.join-game .join-photo-actions p { margin: 0.3rem 0; }
+.join-game .photo-error { color: var(--eliminated); font-weight: 600; overflow-wrap: anywhere; }
+.join-game .join-recovery { border: 1px solid var(--accent); border-radius: 12px; padding: 0.8rem 1rem; margin-top: 1rem; min-width: 0; }
+.join-game .join-recovery h3 { margin: 0 0 0.4rem; }
+.join-game .join-recovery .join-recovery-code { font-size: 1.4rem; margin: 0.8rem 0; }
