@@ -22,7 +22,7 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   await request.patch(`${base}/missions/${missions.missions[3].id}`, { headers, data: { enabled: false } });
   const admissions = [bob, ...joined.slice(2).map(player => player.admission)];
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "The game is on." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The game is on" })).toBeVisible();
   const game = await (await request.get(base, { headers })).json();
   const assigned = game.players.filter((p) => p.included);
   expect(assigned).toHaveLength(7);

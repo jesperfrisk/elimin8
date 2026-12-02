@@ -1,10 +1,54 @@
 import React from "react";
 import { Eliminations } from "./Eliminations";
 import { EliminationNotice } from "./EliminationNotice";
+import { PlayerAvatar } from "./PlayerAvatar";
+import { formatRemaining, useCountdown } from "./Timer";
+
+function HuntTimer({ game }) {
+  const left = useCountdown(game.remainingSeconds, game.revision);
+  return (
+    <p className="countdown hunt-timer" role="timer" data-testid="countdown">
+      {formatRemaining(left)}
+    </p>
+  );
+}
+
+// Active game, player still hunting: the victim is the hero, the mission sits
+// right under it, and "Report an elimination" (in <Eliminations>) follows.
+function HuntView({ game, access, action, busy }) {
+  const victim = game.me.victim;
+  return (
+    <>
+      <section className="panel hunt-header" aria-label="The game is on">
+        <h2>The game is on</h2>
+        <p className="hunt-game-name">{game.name}</p>
+        {game.endsAt && <HuntTimer game={game} />}
+      </section>
+      <section className="private-mission victim-hero" aria-label="Your victim">
+        <h3>Your victim</h3>
+        <PlayerAvatar key={victim.id} id={victim.id} name={victim.name} photoUrl={victim.photoUrl} className="hero-avatar" />
+        <p className="victim-name">{victim.name}</p>
+        {victim.teamName && <p className="victim-team">Team {victim.teamName}</p>}
+      </section>
+      {game.me.mission && (
+        <section className="private-mission" aria-label="Your mission">
+          <h3>Your mission</h3>
+          <p>{game.me.mission}</p>
+          <small>Keep this mission to yourself.</small>
+        </section>
+      )}
+      <EliminationNotice game={game} />
+      <Eliminations game={game} access={access} action={action} busy={busy} />
+    </>
+  );
+}
 
 export function PlayerView({ game, access, action, busy }) {
   const lobby = game.status === "lobby";
   const active = game.status === "active";
+  if (active && game.me?.victim && !game.me.eliminatedAt && game.me.status !== "withdrawn") {
+    return <HuntView game={game} access={access} action={action} busy={busy} />;
+  }
   return (
     <>
       <section className="panel player-card">
