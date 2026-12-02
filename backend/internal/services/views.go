@@ -64,6 +64,7 @@ func View(g *models.Game, a models.Access) models.GameView {
 		}
 	}
 	if v.Me != nil {
+		v.Me.Victim = huntVictim(g, v.Me.Victim)
 		v.Me.Team = teamViewFor(g, a.PlayerID)
 		v.Me.Elimination = receiptFor(g, a.PlayerID)
 	}
@@ -90,4 +91,28 @@ func receiptFor(g *models.Game, victimID string) *models.EliminationReceipt {
 		return r
 	}
 	return nil
+}
+
+// huntVictim enriches the caller's own victim with the photo and (team games)
+// the team name. It runs only for the requesting player's "me" view, so no
+// other player's victim ever carries a photo or team.
+func huntVictim(g *models.Game, victim *models.VictimView) *models.VictimView {
+	if victim == nil {
+		return nil
+	}
+	out := *victim
+	for _, p := range g.Players {
+		if p.ID != victim.ID {
+			continue
+		}
+		out.PhotoURL = PhotoURL(g.ID, p.PhotoID)
+		if g.Mode == models.ModeTeam {
+			for _, t := range g.Teams {
+				if t.ID != "" && t.ID == p.TeamID {
+					out.TeamName = t.Name
+				}
+			}
+		}
+	}
+	return &out
 }

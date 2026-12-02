@@ -44,6 +44,9 @@ type VictimView struct {
 	Name      string `json:"name"`
 	FirstName string `json:"firstName"`
 	LastName  string `json:"lastName"`
+	// Only ever set on the requesting player's own me.victim.
+	PhotoURL string `json:"photoUrl,omitempty"`
+	TeamName string `json:"teamName,omitempty"` // team games only
 }
 
 type GameView struct {

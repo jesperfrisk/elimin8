@@ -20,6 +20,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
   }
   const lobby = game.status === "lobby";
   const active = game.status === "active";
+  // Hunting players get a focused screen: no stats, invitation code or TV link.
+  const hunting = !organizer && active && Boolean(game.me?.victim);
   const action = (work) =>
     run(async () => {
       await work();
@@ -103,6 +105,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
           </div>
         </section>
       )}
+      {!hunting && (
+      <>
       <div className="stats">
         <div>
           <span>{lobby ? "Joined the lobby" : "Game participants"}</span>
@@ -133,6 +137,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
         <a href={`#/board/${game.id}`} target="_blank" rel="noreferrer">Open the live board ↗</a>
         <CopyButton text={`${location.origin}/#/board/${game.id}`} label="Copy board link" />
       </div>
+      </>
+      )}
       {organizer ? (
         <OrganizerView
           game={game}

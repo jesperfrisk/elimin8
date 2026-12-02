@@ -42,6 +42,8 @@ export function Timer({ game, access, action, busy }) {
     setMinutes(game.timerMinutes ? String(game.timerMinutes) : "");
   }, [game.timerMinutes]);
   if (game.status === "active") {
+    // Hunting players see the countdown in their "The game is on" header instead.
+    if (access.role !== "organizer" && game.me?.victim) return null;
     return game.endsAt ? <Countdown game={game} /> : null;
   }
   if (game.status !== "lobby") return null;

@@ -22,7 +22,7 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
   await request.patch(`${base}/missions/${missions.missions[3].id}`, { headers, data: { enabled: false } });
   const admissions = [bob, ...joined.slice(2).map(player => player.admission)];
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "The game is on." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The game is on" })).toBeVisible();
   const game = await (await request.get(base, { headers })).json();
   const assigned = game.players.filter((p) => p.included);
   expect(assigned).toHaveLength(7);
@@ -33,7 +33,8 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
     expect(visited.has(next.id)).toBe(false);
     visited.add(next.id);
     expect(next.victim.id).not.toBe(next.id);
-    expect(next.victim).toEqual({ id: next.victim.id, name: byID.get(next.victim.id).name });
+    const target = byID.get(next.victim.id);
+    expect(next.victim).toEqual({ id: target.id, name: target.name, firstName: target.firstName, lastName: target.lastName });
     next = byID.get(next.victim.id);
   }
   expect(next.id).toBe(assigned[0].id);
@@ -53,7 +54,8 @@ test("start assigns private missions in complete rounds before reuse", async ({ 
     expect(privateView.players).toBeUndefined();
     expect(privateView.missions).toBeUndefined();
     expect(privateView.me.mission).toBe(assigned[i + 1].mission);
-    expect(privateView.me.victim).toEqual(assigned[i + 1].victim);
+    // me.victim also carries photoUrl/teamName, which the organizer's view omits.
+    expect(privateView.me.victim).toMatchObject(assigned[i + 1].victim);
     expect(Object.hasOwn(privateView, "mission")).toBe(false);
   }
   await page.reload();

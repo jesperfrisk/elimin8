@@ -167,7 +167,15 @@ func TestTeamPrivacy(t *testing.T) {
 			}
 			own := view.Me.Team.Name
 			other := map[string]string{"Crimson": "Azure", "Azure": "Crimson"}[own]
-			raw, _ := json.Marshal(view)
+			// The hunter's own victim card may name the victim's team (#125); nothing else may.
+			stripped := view
+			if view.Me.Victim != nil {
+				me, victim := *view.Me, *view.Me.Victim
+				victim.TeamName = ""
+				me.Victim = &victim
+				stripped.Me = &me
+			}
+			raw, _ := json.Marshal(stripped)
 			if strings.Contains(string(raw), other) {
 				t.Fatalf("%s: player %s sees other team %s: %s", label, p.Name, other, raw)
 			}
