@@ -75,7 +75,7 @@ func TestRemovePlayerRules(t *testing.T) {
 	if err := f.games.RemovePlayer(ctx, f.owner, "nobody"); !errors.Is(err, services.ErrNotFound) {
 		t.Fatalf("unknown player: %v, want ErrNotFound", err)
 	}
-	for _, status := range []string{"active", "ended"} {
+	for _, status := range []string{"ended"} {
 		g := f.game(t)
 		g.Status = status
 		f.save(t, g)

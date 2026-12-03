@@ -100,6 +100,12 @@ function Leaderboard({ recap }) {
   );
 }
 
+// Organizer actions never name a killer; a removal reads as leaving the game.
+function eventLabel(e) {
+  if (e.event === "withdrew") return e.byOrganizer ? "Left the game" : "Withdrew";
+  return e.byOrganizer ? "Eliminated by the organizer" : "Eliminated";
+}
+
 function Timeline({ recap }) {
   const events = recap.timeline || [];
   const total = Math.max(1, recap.summary.durationSeconds);
@@ -114,7 +120,7 @@ function Timeline({ recap }) {
             <li key={`${e.playerId}/${i}`} className={e.event}>
               <time className="recap-time">{formatOffset(e.atSeconds)}</time>
               <span className="recap-name">{e.name}</span>
-              <span className="recap-event">{e.event === "withdrew" ? "Withdrew" : "Eliminated"}</span>
+              <span className="recap-event">{eventLabel(e)}</span>
               <span className="recap-track" aria-hidden="true">
                 <i style={{ left: `${Math.min(100, (e.atSeconds / total) * 100)}%` }} />
               </span>
@@ -207,7 +213,7 @@ function DataTables({ recap }) {
           </thead>
           <tbody>
             {(recap.timeline || []).map((e, i) => (
-              <tr key={i}><td>{e.name}</td><td>{e.event === "withdrew" ? "Withdrew" : "Eliminated"}</td><td>{formatOffset(e.atSeconds)}</td></tr>
+              <tr key={i}><td>{e.name}</td><td>{eventLabel(e)}</td><td>{formatOffset(e.atSeconds)}</td></tr>
             ))}
           </tbody>
         </table>

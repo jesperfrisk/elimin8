@@ -71,8 +71,10 @@ func dropPlayer(g *models.Game, id string) (models.Player, bool) {
 //     because the player no longer exists in the game: every request is
 //     re-validated against the freshly loaded game (see revalidatePlayer). The
 //     person is not blocked and may join again with the lobby code.
-//   - active: not supported yet (ErrAlreadyStarted); the in-game variant is
-//     #167 and gets its own case here.
+//   - active: the player stays in the roster with status "withdrawn" and the
+//     organizer marker; their hunter inherits their victim and mission and no
+//     kill is credited (see organizerExit). EliminatePlayer is the sibling that
+//     sets "eliminated" instead.
 //   - ended: ErrGameEnded.
 //
 // All game changes are one revision-checked mutate (and its MQTT update). The
@@ -91,10 +93,12 @@ func (s *GameService) RemovePlayer(ctx context.Context, a models.Access, playerI
 			}
 			removed = p
 			return nil
+		case "active":
+			return organizerExit(g, playerID, s.now(), false)
 		case "ended":
 			return ErrGameEnded
 		}
-		return ErrAlreadyStarted // #167 adds the in-game case here
+		return ErrAlreadyStarted
 	})
 	if err != nil {
 		return err

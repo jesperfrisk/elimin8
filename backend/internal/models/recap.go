@@ -18,6 +18,8 @@ type RecapEvent struct {
 	Name      string `json:"name"`
 	Event     string `json:"event"` // "eliminated" or "withdrew"
 	AtSeconds int    `json:"atSeconds"`
+	// ByOrganizer: the organizer eliminated or removed them (no kill involved).
+	ByOrganizer bool `json:"byOrganizer,omitempty"`
 }
 
 // RecapAward names one player and a time in seconds. For the longest survivor,

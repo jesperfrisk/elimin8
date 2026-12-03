@@ -26,6 +26,11 @@ type Player struct {
 	// player's target or mission. Only ever shown on the player's own view.
 	AssignmentChangedAt *time.Time `bson:"assignmentChangedAt,omitempty"`
 
+	// RemovedByOrganizer marks a player the organizer took out during the game
+	// (WithdrawnAt = removed, EliminatedAt = eliminated, no kill credited).
+	// Shown only on the player's own view and in the post-game results.
+	RemovedByOrganizer bool `bson:"removedByOrganizer,omitempty"`
+
 	// Reserved for Phase 1 features; not exposed in any view yet.
 	TeamID         string     `bson:"teamId,omitempty"`
 	WithdrawnAt    *time.Time `bson:"withdrawnAt,omitempty"`

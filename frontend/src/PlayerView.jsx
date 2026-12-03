@@ -61,6 +61,10 @@ export function PlayerView({ game, access, action, busy }) {
         <h2>
           {lobby
             ? "Your place in the lobby is confirmed."
+            : game.me?.removedByOrganizer
+              ? game.me.status === "withdrawn"
+                ? "The organizer removed you from the game."
+                : "The organizer eliminated you."
             : game.me?.status === "withdrawn"
               ? "You have withdrawn."
             : game.me?.eliminatedAt
@@ -72,6 +76,8 @@ export function PlayerView({ game, access, action, busy }) {
         <p>
           {lobby
             ? "Your organizer will start the game when everyone is ready. This device remembers your place; save your private recovery code to return if cookies are cleared."
+            : game.me?.removedByOrganizer
+              ? "No kill was counted and your hunter has taken over your victim and mission. You can return here to see the game outcome."
             : game.me?.status === "withdrawn"
               ? "Your withdrawal is confirmed and your hunter has taken over your victim and mission. You can return here to see the game outcome."
             : game.me?.eliminatedAt

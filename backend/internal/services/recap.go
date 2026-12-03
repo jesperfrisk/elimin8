@@ -68,12 +68,14 @@ func RecapOf(g *models.Game) (*models.Recap, error) {
 		sum.Players++
 		switch {
 		case p.EliminatedAt != nil:
-			sum.Eliminations++
-			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "eliminated", AtSeconds: secs(*p.EliminatedAt)})
+			if !p.RemovedByOrganizer { // an organizer elimination is no kill
+				sum.Eliminations++
+			}
+			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "eliminated", AtSeconds: secs(*p.EliminatedAt), ByOrganizer: p.RemovedByOrganizer})
 			survived = append(survived, models.RecapAward{PlayerID: p.ID, Name: p.Name, AtSeconds: secs(*p.EliminatedAt)})
 		case p.WithdrawnAt != nil:
 			sum.Withdrawals++
-			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "withdrew", AtSeconds: secs(*p.WithdrawnAt)})
+			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "withdrew", AtSeconds: secs(*p.WithdrawnAt), ByOrganizer: p.RemovedByOrganizer})
 		default:
 			survived = append(survived, models.RecapAward{PlayerID: p.ID, Name: p.Name, AtSeconds: secs(end)})
 		}
@@ -104,7 +106,7 @@ func RecapOf(g *models.Game) (*models.Recap, error) {
 	}
 	var elim []models.RecapEvent
 	for _, ev := range recap.Timeline {
-		if ev.Event == "eliminated" {
+		if ev.Event == "eliminated" && !ev.ByOrganizer { // awards are about kills
 			elim = append(elim, ev)
 		}
 	}
