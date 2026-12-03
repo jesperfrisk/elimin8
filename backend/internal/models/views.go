@@ -66,7 +66,7 @@ type GameView struct {
 	Me               *PlayerView       `json:"me,omitempty"`
 	Missions         *[]LobbyMission   `json:"missions,omitempty"`
 	Participants     []ParticipantView `json:"participants,omitempty"`
-	Eliminations     []Elimination     `json:"eliminations,omitempty"`
+	Eliminations     []EliminationView `json:"eliminations,omitempty"`
 	WinnerID         string            `json:"winnerId,omitempty"` // player winners only
 	Winner           *WinnerView       `json:"winner"`             // null until the game has ended
 

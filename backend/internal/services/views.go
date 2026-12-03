@@ -26,7 +26,7 @@ func View(g *models.Game, a models.Access) models.GameView {
 	}
 	for _, claim := range g.Eliminations {
 		if a.PlayerID == "" || claim.KillerID == a.PlayerID || claim.VictimID == a.PlayerID {
-			v.Eliminations = append(v.Eliminations, claim)
+			v.Eliminations = append(v.Eliminations, eliminationView(g, claim))
 		}
 	}
 	identities := make(map[string]models.VictimView, len(g.Players))
@@ -67,6 +67,22 @@ func View(g *models.Game, a models.Access) models.GameView {
 		v.Me.Victim = huntVictim(g, v.Me.Victim)
 		v.Me.Team = teamViewFor(g, a.PlayerID)
 		v.Me.Elimination = receiptFor(g, a.PlayerID)
+	}
+	return v
+}
+
+// eliminationView converts a claim for a viewer already allowed to see it
+// (organizer, killer or victim). The reported mission rides only on a pending
+// claim: legacy claims without a snapshot fall back to the killer's current one.
+func eliminationView(g *models.Game, c models.Elimination) models.EliminationView {
+	v := models.EliminationView{ID: c.ID, KillerID: c.KillerID, VictimID: c.VictimID, Status: c.Status, CreatedAt: c.CreatedAt, ResolvedAt: c.ResolvedAt}
+	if c.Status == "pending" {
+		v.Mission = c.Mission
+		if v.Mission == "" {
+			if killer := livingPlayer(g, c.KillerID); killer != nil {
+				v.Mission = killer.Mission
+			}
+		}
 	}
 	return v
 }

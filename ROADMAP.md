@@ -130,4 +130,5 @@ Playtest fixes (#118):
 
 Playtest fixes round 2 (#142):
 
+- [x] Mission on the death-confirmation banner (#147): the killer's mission is snapshotted onto the claim when reported and shown to the victim in the sticky banner (victim, killer and organizer only, pending claims only; never other players, board, recap, killboard or public); the receipt after accept shows the same mission; legacy pending claims fall back to the killer's current mission. Other #142 items are tracked separately.
 - [x] Photos fully optional (#146): no start gate or lobby nag, `PlayerAvatar` initials on every surface that shows a player (board, hunt card, team panel, start modal, recap). Reverses #126's gate and #124's nag. Playwright specs updated statically; run `make frontend-test` to confirm.
