@@ -70,11 +70,6 @@ the [backend documentation](backend/README.md).
 and identify the affected stale local runtime. It is not a missing Phase 1
 feature. Phase 2/3 work below retains its existing scope.
 
-## Playtest fixes round 2 (#142)
-
-- [ ] Two-step join, optional photos, mission on the death banner, live board tab, team tiles, organizer reroll (tracking issue [#142](https://github.com/jesperfrisk/elimin8/issues/142); tick when all children merge)
-  - [x] Board tab shows the live board and the Kill Board (`/killboard`) is removed ([#148](https://github.com/jesperfrisk/elimin8/issues/148))
-
 ## Phase 2: Improved Experience
 
 - [x] Live game dashboard (public board API #36, board UI #39, elimination moment #40 and photos on tiles #41)
@@ -137,3 +132,4 @@ Playtest fixes round 2 (#142):
 
 - [x] Mission on the death-confirmation banner (#147): the killer's mission is snapshotted onto the claim when reported and shown to the victim in the sticky banner (victim, killer and organizer only, pending claims only; never other players, board, recap, killboard or public); the receipt after accept shows the same mission; legacy pending claims fall back to the killer's current mission. Other #142 items are tracked separately.
 - [x] Photos fully optional (#146): no start gate or lobby nag, `PlayerAvatar` initials on every surface that shows a player (board, hunt card, team panel, start modal, recap). Reverses #126's gate and #124's nag. Playwright specs updated statically; run `make frontend-test` to confirm.
+- [x] Board tab shows the live board and the Kill Board is removed (#148): the menu's Board tab renders the TV board (`Board.jsx` with `embedded`: photo/initials tiles, numbers, status, timer, elimination moments, sound, fullscreen, recap) from the public board API and MQTT; `KillBoard.jsx` and `GET /api/games/{id}/killboard` are deleted (the Phase 1 "Kill Board" item above was replaced by the live board). The organizer's in-game screen no longer has a Kill Board panel.

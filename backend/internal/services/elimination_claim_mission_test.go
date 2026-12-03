@@ -40,10 +40,9 @@ func TestPendingClaimMissionOnlyForVictimKillerAndOrganizer(t *testing.T) {
 	}
 	// Everyone else, and every non-player surface, must not carry the text.
 	surfaces := map[string]any{
-		"player 2":  services.View(g, a[2]),
-		"player 3":  services.View(g, a[3]),
-		"board":     services.BuildBoard(g, time.Now()),
-		"killboard": services.KillBoard(g),
+		"player 2": services.View(g, a[2]),
+		"player 3": services.View(g, a[3]),
+		"board":    services.BuildBoard(g, time.Now()),
 	}
 	if recap, err := services.RecapOf(g); err == nil {
 		surfaces["recap"] = recap
