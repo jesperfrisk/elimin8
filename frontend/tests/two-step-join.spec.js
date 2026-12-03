@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { fillName, openJoinStep2, waitForJoinStep2 } from "./helpers/selfJoin.js";
+import { fillName, openJoinStep2, waitForJoinStep2, readRecoveryCode, acknowledgeRecovery } from "./helpers/selfJoin.js";
 import { givePlayersPhotos } from "./helpers/photos.js";
 import { normalizeLobbyCode, lookupProblem } from "../src/lobbyLookup.js";
 
@@ -91,8 +91,8 @@ test("step 2 shows the game, the name fields and the optional photo, and no retu
   // Joining still works end to end from here.
   await fillName(page, "Step Two");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Continue to game", exact: true }).click();
+  await readRecoveryCode(page);
+  await acknowledgeRecovery(page);
   await expect(page.getByText("Playing as Step Two", { exact: true })).toBeVisible();
 });
 
@@ -155,8 +155,8 @@ test("a browser that already joined this lobby is offered Continue or a differen
   await openJoinStep2(page, owner.game.invitationCode, owner.game.name);
   await fillName(page, "Already In");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Continue to game", exact: true }).click();
+  await readRecoveryCode(page);
+  await acknowledgeRecovery(page);
   await expect(page.getByText("Playing as Already In", { exact: true })).toBeVisible();
 
   // Back on step 2 (as the QR link would): no form, but who they already are.
@@ -178,7 +178,7 @@ test("a browser that already joined this lobby is offered Continue or a differen
   await expect(page.getByLabel("First name")).toBeVisible();
   await fillName(page, "Someone Else");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
+  await readRecoveryCode(page);
 });
 
 test("an entry saved before player names were kept says it is the lobby, never the wrong name", async ({ page, request }) => {

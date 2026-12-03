@@ -76,3 +76,19 @@ export async function stubLobby(page, code = "TEST2345", name = "Stub lobby") {
       ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ name, joinable: true }) })
       : route.fallback());
 }
+
+// The recovery-code modal that opens over the lobby right after joining (#145).
+export const recoveryModal = (page) => page.getByRole("dialog", { name: "Save your recovery code" });
+
+// Wait for the modal and return the code it shows.
+export async function readRecoveryCode(page) {
+  const modal = recoveryModal(page);
+  await expect(modal).toBeVisible();
+  return (await modal.locator(".recovery-code").textContent()).trim();
+}
+
+// Tap "I've saved it" so the lobby underneath is usable.
+export async function acknowledgeRecovery(page) {
+  await recoveryModal(page).getByRole("button", { name: "I’ve saved it", exact: true }).click();
+  await expect(recoveryModal(page)).toHaveCount(0);
+}

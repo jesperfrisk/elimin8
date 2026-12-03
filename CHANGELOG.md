@@ -7,6 +7,17 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Recovery code as a lobby modal (#145, part of #142, decision 4): **Join game** now goes
+  straight into the lobby in one tap (there is no "Continue to game" step after
+  registering). The one-time recovery code opens in a modal over the lobby ("Save your
+  recovery code", **Copy**, **I've saved it**) that the backdrop and Esc do not dismiss.
+  The plaintext code is kept in this tab's `sessionStorage` under `elimin8.recovery.<gameId>`
+  (never `localStorage`), so a reload before acknowledging shows the modal again and
+  **I've saved it** deletes it for good. A failed optional photo upload is noted in the
+  modal and can be retried from the lobby's photo panel. The inline
+  "I saved it; recover my player" fallback stays on the join page for
+  `registration_incomplete` only, as there is no lobby to land in. The remembered-game
+  "Continue to game" resume button is unchanged.
 - Return page (#144, part of #142, decision 3): `#/return` is the one place for coming
   back to a game. It has the private-code form (game invitation code and private player
   code, which admits the same player to `#/player/<id>`) and the **Return to a game**
