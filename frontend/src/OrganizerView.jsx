@@ -7,6 +7,7 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { RosterPhotoControls } from "./PhotoUpload";
 import { StartGameModal } from "./StartGameModal";
 import { LobbyInvite } from "./LobbyInvite";
+import { canReroll, RerollError, useReroll } from "./Reroll";
 
 export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const [issued, setIssued] = useState([]);
@@ -19,6 +20,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
       transitionErrorRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [transitionError]);
+  const reroll = useReroll({ game, access, action });
   const players = game.players || [];
   const lobby = game.status === "lobby";
   function transition(name) {
@@ -60,6 +62,11 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
               Start game →
             </button>
           )}
+          {game.status === "active" && (
+            <button className="secondary" disabled={busy} onClick={reroll.rerollAll}>
+              Reroll all
+            </button>
+          )}
           {game.status !== "ended" && (
             <button
               className="danger secondary"
@@ -91,6 +98,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           </div>
         </div>
       )}
+      <RerollError error={reroll.error} onDismiss={reroll.clearError} />
       <div>
         <section className="panel roster" aria-label="Player roster">
           {!players.length ? (
@@ -142,6 +150,11 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
                           (lobby || p.included) && (
                             <div className="roster-actions">
                             <RosterPhotoControls game={game} access={access} player={p} action={action} busy={busy} />
+                            {canReroll(game, p) && (
+                              <button className="text-button" disabled={busy} onClick={() => reroll.rerollPlayer(p)}>
+                                Reroll
+                              </button>
+                            )}
                             <button
                               className="text-button"
                               disabled={busy}
