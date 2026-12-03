@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { selfJoin, openJoinStep2, fillName } from "./helpers/selfJoin.js";
+import { selfJoin, openJoinStep2, fillName, readRecoveryCode, acknowledgeRecovery } from "./helpers/selfJoin.js";
 
 async function createGame(request) {
   const response = await request.post("/api/games", { data: { name: `Return ${Date.now()}-${Math.random().toString(36).slice(2, 7)}` } });
@@ -70,8 +70,8 @@ test("a saved game opens from the list, and the home page shows only a link", as
     await openJoinStep2(page, owner.game.invitationCode, owner.game.name);
     await fillName(page, "Saved Person");
     await page.getByRole("button", { name: "Join game", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Continue to game", exact: true }).click();
+    await readRecoveryCode(page);
+    await acknowledgeRecovery(page);
     await expect(page.getByText("Playing as Saved Person", { exact: true })).toBeVisible();
 
     // A new tab shares the saved game (localStorage and the cookie) but not this tab's access.
