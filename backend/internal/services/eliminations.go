@@ -47,6 +47,9 @@ func (s *GameService) ReportElimination(ctx context.Context, a models.Access, vi
 				return ErrPendingElimination
 			}
 		}
+		// Snapshot now: the victim must see the mission as reported, even if the
+		// killer inherits another one before answering.
+		claim.Mission = killer.Mission
 		g.Eliminations = append(g.Eliminations, claim)
 		return nil
 	})
@@ -81,7 +84,10 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 			if !accept {
 				return nil
 			}
-			claim.Status, claim.Mission = "accepted", killer.Mission
+			claim.Status = "accepted"
+			if claim.Mission == "" { // claim stored before report-time snapshots
+				claim.Mission = killer.Mission
+			}
 			transferElimination(g, killer, victim, now)
 			cancelEliminations(g, now)
 			return nil
