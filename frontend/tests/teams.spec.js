@@ -33,6 +33,9 @@ test("organizer sets up teams in the start modal, player sees only their own tea
 
   // Reshuffle keeps a valid split; then rename a team by hand.
   await modal.getByRole("button", { name: "Reshuffle" }).click();
+  // Wait for the reshuffle to settle (the button reads "Working…" meanwhile);
+  // otherwise its response overwrites the rename typed below.
+  await expect(start).toBeEnabled();
   await expect(modal.getByRole("group", { name: /Team \d/ })).toHaveCount(2);
   await modal.getByLabel("Team name").first().fill("Red Rockets");
   await expect(modal.getByRole("group", { name: "Red Rockets" })).toBeVisible();
@@ -78,15 +81,15 @@ test("manual team assignment in the modal blocks Start until every player is on 
   const owner = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Cara"]);
+  await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Cara", "Dave"]);
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
-  await expect(page.getByRole("row").filter({ hasText: "Cara" }).getByText("Joined", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Dave" }).getByText("Joined", { exact: true })).toBeVisible();
 
   let modal = await openStartModal(page);
   await modal.getByRole("button", { name: "Teams", exact: true }).click();
   await modal.getByRole("button", { name: "Assign manually" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(modal.getByTestId("team-blocker")).toContainText("3 unassigned");
+  await expect(modal.getByTestId("team-blocker")).toContainText("4 unassigned");
   await expect(modal.getByTestId("missing-photos")).toHaveCount(0); // photos are optional (#146)
   await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
   await modal.getByRole("button", { name: "Cancel" }).first().click();
@@ -100,6 +103,9 @@ test("manual team assignment in the modal blocks Start until every player is on 
   await modal.getByRole("combobox", { name: /Bob Tester/ }).selectOption({ index: 1 });
   await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
   await modal.getByRole("combobox", { name: /Cara Tester/ }).selectOption({ index: 2 });
+  await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  // Two teams of two: a 2-vs-1 split of three has no team-safe victim circle, so the server refuses it.
+  await modal.getByRole("combobox", { name: /Dave Tester/ }).selectOption({ index: 2 });
   await expect(modal.getByTestId("team-blocker")).toHaveCount(0);
   await modal.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText("Game active", { exact: true })).toBeVisible();
