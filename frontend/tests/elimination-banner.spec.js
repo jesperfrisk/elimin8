@@ -76,6 +76,11 @@ test("the banner appears live, stays in view on every section at 360px, and neve
       await expect(banner(page)).toBeInViewport({ ratio: 1 });
       const toggle = page.getByRole("button", { name: /^Menu/ });
       await expect(toggle).toBeVisible();
+      // The banner pins to the top over scrolled content by design, so where the
+      // page happens to be scrolled (Playwright's click on the menu entry moves
+      // it) decides whether it overlaps the button. Centre the button so the
+      // banner (taller since #147) is above it, then check.
+      await toggle.evaluate(el => el.scrollIntoView({ block: "center" }));
       await expect(toggle).toBeInViewport({ ratio: 1 });
       const a = await banner(page).boundingBox();
       const b = await toggle.boundingBox();

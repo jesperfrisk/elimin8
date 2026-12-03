@@ -141,7 +141,9 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
       await page.setViewportSize(size);
       await expect(tiles).toHaveCount(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      expect(await page.evaluate(() => {
+      // The grid re-fits from a ResizeObserver after the viewport change, so
+      // poll instead of asserting on the first (stale) layout.
+      await expect.poll(() => page.evaluate(() => {
         const main = document.querySelector(".board-main");
         return main.scrollHeight <= main.clientHeight + 1;
       })).toBe(true);
