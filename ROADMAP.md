@@ -16,7 +16,7 @@ rules and the [CHANGELOG](CHANGELOG.md) for what has shipped.
 - [x] Implement mutual elimination confirmation
 - [x] Transfer victims and missions automatically
 - [x] Support confirmed player withdrawals
-- [x] Create privacy-safe Kill Board
+- [x] Create privacy-safe Kill Board (replaced by the live board in the player menu's Board tab, #148)
 - [x] Track kills privately
 - [x] Support optional game timers
 - [x] Detect individual and team winners
@@ -43,7 +43,7 @@ Joining fixture preparation (#94) moved the remaining ordinary browser setups to
 | Mutual elimination confirmation | [Elimination service](backend/internal/services/eliminations.go) | [Confirmation, decline, concurrency and privacy tests](backend/internal/services/eliminations_test.go) |
 | Automatic victim/mission transfer | [Elimination service](backend/internal/services/eliminations.go) | Circle/transfer tests in [elimination tests](backend/internal/services/eliminations_test.go) and [team audit](backend/internal/services/team_victim_audit_test.go) |
 | Confirmed withdrawals | [PR #28](https://github.com/jesperfrisk/elimin8/pull/28) | [Withdrawal tests](backend/internal/services/withdrawals_test.go), including transfers without a kill and concurrent confirmations |
-| Privacy-safe Kill Board | [PR #30](https://github.com/jesperfrisk/elimin8/pull/30) | [Exact-field, ordering and inclusion tests](backend/internal/services/killboard_test.go) |
+| Privacy-safe Kill Board (removed in #148; the privacy-safe live board replaces it) | [PR #30](https://github.com/jesperfrisk/elimin8/pull/30) | Historical: `killboard_test.go` was deleted with the endpoint; the public board payload is covered by [board tests](backend/internal/services/board_test.go) |
 | Private confirmed kills | [PR #24](https://github.com/jesperfrisk/elimin8/pull/24) | [Kill tests](backend/internal/services/kills_test.go), including `TestKillCountsNeverInAnyAPIResponse` |
 | Optional timers | [Timer service](backend/internal/services/timer.go) | [Timer tests](backend/internal/services/timer_test.go) and [browser timer test](frontend/tests/timer.spec.js) |
 | Individual/team winners | [PR #31](https://github.com/jesperfrisk/elimin8/pull/31), corrected by [PR #61](https://github.com/jesperfrisk/elimin8/pull/61) | [Winner tests](backend/internal/services/winners_test.go), including singleton-team elimination and withdrawal |
@@ -69,6 +69,11 @@ the [backend documentation](backend/README.md).
 [#35](https://github.com/jesperfrisk/elimin8/issues/35) remains open to refresh
 and identify the affected stale local runtime. It is not a missing Phase 1
 feature. Phase 2/3 work below retains its existing scope.
+
+## Playtest fixes round 2 (#142)
+
+- [ ] Two-step join, optional photos, mission on the death banner, live board tab, team tiles, organizer reroll (tracking issue [#142](https://github.com/jesperfrisk/elimin8/issues/142); tick when all children merge)
+  - [x] Board tab shows the live board and the Kill Board (`/killboard`) is removed ([#148](https://github.com/jesperfrisk/elimin8/issues/148))
 
 ## Phase 2: Improved Experience
 

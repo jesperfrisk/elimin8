@@ -43,7 +43,6 @@ func (c *GameController) Register(mux *http.ServeMux) {
 	c.registerWithdrawals(mux)
 	c.registerJoin(mux)
 	c.registerTimer(mux)
-	c.registerKillBoard(mux)
 	c.registerResults(mux)
 	c.registerBoard(mux)
 	c.registerRecap(mux)
