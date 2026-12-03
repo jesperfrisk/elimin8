@@ -111,7 +111,7 @@ test("a restarted browser signs the same player back in; only non-secret metadat
   // Restart: the tab's sessionStorage is gone; the game is listed and opens with no code.
   ({ context, page } = await restart(browser, baseURL, context));
   const calls = track(page);
-  await page.goto("/#/"); // saved games are listed on the home page (the return page arrives with #144)
+  await page.goto("/#/return"); // saved games are listed on the return page
   const link = page.getByRole("link", { name: new RegExp(game.name) });
   await expect(link).toContainText("remembered on this device");
   await link.click();
@@ -358,7 +358,7 @@ test("storage tampering and blocked storage are harmless", async ({ browser, req
   let context = await browser.newContext({ baseURL });
   let page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/#/");
+  await page.goto("/#/return");
   await page.evaluate(() =>
     localStorage.setItem(
       "elimin8.games.v1",
