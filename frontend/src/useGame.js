@@ -6,7 +6,7 @@ import { exchangeSession, sessionFailure, nextRenewalDelay, RETRY_MS } from "./r
 // A player's open game keeps itself signed in: shortly before the admission ends, or
 // when the server rejects it, the remembered cookie is exchanged for a fresh one
 // (onRenew). If that sign-in is gone the page is told (onLost) and asks for the code.
-export function useGame(access, { onRenew, onLost } = {}) {
+export function useGame(access, { onRenew, onLost, onRemoved } = {}) {
   const [game, setGame] = useState({
     ...access.game,
     joinedCount: 0,
@@ -17,7 +17,7 @@ export function useGame(access, { onRenew, onLost } = {}) {
   const [error, setError] = useState("");
   const refreshRef = useRef(async () => {});
   const callbacks = useRef({});
-  callbacks.current = { onRenew, onLost };
+  callbacks.current = { onRenew, onLost, onRemoved };
   useEffect(() => {
     let stopped = false,
       client,
@@ -56,6 +56,12 @@ export function useGame(access, { onRenew, onLost } = {}) {
         clearTimeout(retryTimer);
       } catch (e) {
         if (stopped) return;
+        if (player && e.code === "player_removed") {
+          // The organizer removed this player from the lobby: nothing to renew or retry.
+          client?.end(true);
+          callbacks.current.onRemoved?.();
+          throw e;
+        }
         setError(e.message);
         if (player && e.status === 401) {
           // The admission was rejected (expired, or revoked). Try the remembered sign-in once.
@@ -97,7 +103,9 @@ export function useGame(access, { onRenew, onLost } = {}) {
         callbacks.current.onRenew?.(admission);
       } catch (e) {
         if (stopped || e.name === "AbortError") return;
-        if (sessionFailure(e) === "ended") {
+        if (e.code === "player_removed") {
+          callbacks.current.onRemoved?.();
+        } else if (sessionFailure(e) === "ended") {
           callbacks.current.onLost?.();
         } else {
           // Offline or rate limited: say so and keep trying until it works or the sign-in ends.

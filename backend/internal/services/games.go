@@ -45,6 +45,9 @@ type GameService struct {
 	Intn func(int) int
 	// Now overrides the clock for timer logic (tests); nil uses time.Now.
 	Now func() time.Time
+	// DiscardPhoto deletes a stored photo object, best effort. The photo service
+	// sets it when photo storage is configured; nil means there is nothing to delete.
+	DiscardPhoto func(ctx context.Context, gameID, photoID string)
 }
 
 func NewGameService(repo GameRepository) *GameService { return &GameService{repo: repo} }

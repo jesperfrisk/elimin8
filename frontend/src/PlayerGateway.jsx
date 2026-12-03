@@ -53,7 +53,7 @@ const RETRY_MESSAGES = {
   error: "Something went wrong signing you back in. Try again, or enter your code.",
 };
 
-export function PlayerGateway({ gameId, entry, ended, onRestored, onAdmitted, onRemove, run, busy }) {
+export function PlayerGateway({ gameId, entry, ended, onRestored, onAdmitted, onRemoved, onRemove, run, busy }) {
   // "restoring" asks the server; "retry" is a temporary failure; "recover" asks for the code.
   const [phase, setPhase] = useState(entry && !ended ? "restoring" : "recover");
   const [failure, setFailure] = useState("error");
@@ -68,6 +68,10 @@ export function PlayerGateway({ gameId, entry, ended, onRestored, onAdmitted, on
       })
       .catch((e) => {
         if (stopped) return;
+        if (e.code === "player_removed") {
+          onRemoved();
+          return;
+        }
         const kind = sessionFailure(e);
         setFailure(kind);
         setPhase(kind === "ended" ? "recover" : "retry");

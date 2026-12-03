@@ -8,8 +8,8 @@ import { GameMenu, GAME_SECTIONS, useGameSection } from "./GameMenu";
 import { ConfirmEliminationBanner } from "./ConfirmEliminationBanner";
 import { RecoveryCodeModal } from "./RecoveryCodeModal";
 
-export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost }) {
-  const { game, connection, error, refresh } = useGame(access, { onRenew, onLost });
+export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost, onRemoved }) {
+  const { game, connection, error, refresh } = useGame(access, { onRenew, onLost, onRemoved });
   const organizer = access.role === "organizer";
   const [signOutError, setSignOutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
