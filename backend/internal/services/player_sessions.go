@@ -86,6 +86,9 @@ func (s *GameService) ValidatePlayerSession(ctx context.Context, gameID, secret 
 	if err != nil {
 		return models.PlayerSession{}, err
 	}
+	if !playerExists(g, session.PlayerID) {
+		return models.PlayerSession{}, ErrPlayerRemoved
+	}
 	if !playerCredentialCurrent(g, models.Access{PlayerID: session.PlayerID, Version: session.Version}) {
 		return models.PlayerSession{}, ErrUnauthorized
 	}

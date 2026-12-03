@@ -166,8 +166,8 @@ func (s *GameService) Join(ctx context.Context, invitation, firstName, lastName 
 		now := time.Now().UTC()
 		current.Players = append(current.Players, models.Player{
 			ID: id, Name: name, FirstName: firstName, LastName: lastName, CodeHash: hash, CredentialVersion: 1, JoinedAt: &now,
-			// Players are only ever appended, so the number is stable and never reused.
-			Number: len(current.Players) + 1,
+			// The number is stable and never reused, even after a lobby removal.
+			Number: nextPlayerNumber(current),
 		})
 		return nil
 	})

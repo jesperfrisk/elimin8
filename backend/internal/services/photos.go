@@ -20,7 +20,12 @@ type PhotoService struct {
 }
 
 func NewPhotoService(games *GameService, store storage.Store) *PhotoService {
-	return &PhotoService{games: games, store: store, Retention: 24 * time.Hour}
+	s := &PhotoService{games: games, store: store, Retention: 24 * time.Hour}
+	// Removing a player from the lobby deletes their photo through the same path.
+	games.DiscardPhoto = func(ctx context.Context, gameID, photoID string) {
+		s.discard(ctx, photoKey(gameID, photoID))
+	}
+	return s
 }
 
 func (s *PhotoService) now() time.Time {

@@ -32,6 +32,8 @@ type ResultMember struct {
 	Kills        int           `json:"kills"`
 	Fate         string        `json:"fate"`
 	EliminatedBy *ResultPerson `json:"eliminatedBy,omitempty"`
+	// ByOrganizer: the organizer removed or eliminated them (no killer, no kill).
+	ByOrganizer bool `json:"byOrganizer,omitempty"`
 }
 
 // ResultPerson is a player's identity only.

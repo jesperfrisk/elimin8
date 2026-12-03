@@ -30,6 +30,9 @@ func (s *GameService) revalidatePlayer(ctx context.Context, g *models.Game, a mo
 	if !a.ExpiresAt.IsZero() && !time.Now().Before(a.ExpiresAt) {
 		return ErrUnauthorized
 	}
+	if !playerExists(g, a.PlayerID) {
+		return ErrPlayerRemoved
+	}
 	if !playerCredentialCurrent(g, a) {
 		return ErrUnauthorized
 	}

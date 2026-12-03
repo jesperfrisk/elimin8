@@ -59,6 +59,10 @@ func gameError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	message := "Something went wrong. Please try again."
 	switch {
+	case errors.Is(err, services.ErrPlayerRemoved):
+		// Machine-readable so the removed player's tab can show its own state.
+		gameJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error(), "code": "player_removed"})
+		return
 	case errors.Is(err, services.ErrInvalid):
 		status = 400
 		message = "Check the supplied values and their lengths."
@@ -86,7 +90,7 @@ func gameError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrConflict):
 		status = 409
 		message = "The game changed while you were working. Refresh the game and try again."
-	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady), errors.Is(err, services.ErrRerollUnavailable), errors.Is(err, services.ErrRerollImpossible):
+	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady), errors.Is(err, services.ErrRerollUnavailable), errors.Is(err, services.ErrRerollImpossible), errors.Is(err, services.ErrNotActive), errors.Is(err, services.ErrNotPlaying):
 		status = 409
 		message = err.Error()
 	case errors.Is(err, services.ErrTeamSetup), errors.Is(err, services.ErrNoValidAssignment):

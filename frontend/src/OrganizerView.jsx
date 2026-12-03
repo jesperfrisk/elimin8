@@ -23,6 +23,27 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const reroll = useReroll({ game, access, action });
   const players = game.players || [];
   const lobby = game.status === "lobby";
+  // Lobby: the player is removed completely and can join again with the lobby
+  // code. Active game: Remove marks them as having left, Eliminate as
+  // eliminated; either way their hunter takes over, no kill is counted, and
+  // there is no undo. The server refuses both once the game has ended.
+  function removePlayer(p) {
+    const text = lobby
+      ? `Remove ${p.name} from the lobby? They can join again with the lobby code.`
+      : `Remove ${p.name} from the game? ${p.name} leaves the game; their hunter gets a new target and mission. No kill is counted. This cannot be undone.`;
+    if (!window.confirm(text)) return;
+    action(async () => {
+      await request(`/api/games/${game.id}/players/${p.id}`, { method: "DELETE", token: access.token });
+      setIssued((prev) => prev.filter((x) => x.id !== p.id));
+    });
+  }
+  function eliminatePlayer(p) {
+    if (!window.confirm(`Eliminate ${p.name}? ${p.name} leaves the game; their hunter gets a new target and mission. No kill is counted. This cannot be undone.`)) return;
+    action(async () => {
+      await request(`/api/games/${game.id}/players/${p.id}/eliminate`, { method: "POST", token: access.token });
+    });
+  }
+  const canExit = (p) => (lobby || (game.status === "active" && p.included && p.status === "active" && !p.eliminatedAt));
   function transition(name) {
     if (!window.confirm("End this game? This cannot be undone.")) return;
     run(async () => {
@@ -183,6 +204,26 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
                             >
                               Reset code
                             </button>
+                            {canExit(p) && (
+                              <button
+                                className="text-button danger"
+                                disabled={busy}
+                                aria-label={`Remove ${p.name}`}
+                                onClick={() => removePlayer(p)}
+                              >
+                                Remove
+                              </button>
+                            )}
+                            {!lobby && canExit(p) && (
+                              <button
+                                className="text-button danger"
+                                disabled={busy}
+                                aria-label={`Eliminate ${p.name}`}
+                                onClick={() => eliminatePlayer(p)}
+                              >
+                                Eliminate
+                              </button>
+                            )}
                             </div>
                           )}
                       </td>
