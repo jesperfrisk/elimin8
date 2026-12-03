@@ -4,6 +4,7 @@ import { readRemembered, rememberGame, forgetRemembered, revokeSession, sessionF
 import { Home } from "./Home";
 import { OrganizerHome } from "./OrganizerHome";
 import { PlayerHome } from "./PlayerHome";
+import { JoinPage } from "./JoinPage";
 import { PlayerGateway } from "./PlayerGateway";
 import { GamePage } from "./GamePage";
 import { Board } from "./Board";
@@ -154,8 +155,10 @@ export function App() {
             </button>
           </div>
         )}
-        {role === "join" ? (
-          <PlayerHome key={gameId || "join"} run={run} busy={busy} admitted={admitted} saved={listed} invitationCode={gameId || ""} />
+        {role === "join" && gameId ? (
+          <JoinPage key={gameId} code={gameId} admitted={admitted} />
+        ) : role === "join" ? (
+          <PlayerHome />
         ) : gameId && access ? (
           <GamePage
             key={`${role}/${gameId}`}
@@ -199,7 +202,7 @@ export function App() {
             saved={listed}
           />
         ) : role === "player" ? (
-          <PlayerHome run={run} busy={busy} admitted={admitted} saved={listed} />
+          <PlayerHome />
         ) : (
           <Home saved={listed} />
         )}

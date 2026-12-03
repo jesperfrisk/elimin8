@@ -43,7 +43,9 @@ async function createGame(request, names) {
 
 // A real code login in the browser: this is what sets the HttpOnly remember cookie.
 async function signIn(page, game, player) {
-  await page.goto("/#/player");
+  // The private-code form is the gateway's for a game this browser does not know yet
+  // (the join pages no longer carry it; the return page arrives with #144).
+  await page.goto(`/#/player/${game.id}`);
   await page.getByLabel("Game invitation code").fill(game.invitation);
   await page.getByLabel("Your private player code").fill(player.code);
   await page.getByRole("button", { name: "Enter game" }).click();
@@ -97,7 +99,7 @@ test("a restarted browser signs the same player back in; only non-secret metadat
   expect(storage.cookie).toBe(""); // not readable from script
   const entries = JSON.parse(storage.local["elimin8.games.v1"]);
   expect(entries).toHaveLength(1);
-  expect(Object.keys(entries[0]).sort()).toEqual(["gameId", "invitationCode", "name", "savedAt"]);
+  expect(Object.keys(entries[0]).sort()).toEqual(["gameId", "invitationCode", "name", "playerName", "savedAt"]);
   expect(entries[0]).toMatchObject({ gameId: game.id, name: game.name, invitationCode: game.invitation });
   // Neither the private code nor the remember secret is in any storage, the URL or the console.
   for (const secret of [alice.code, cookie.value]) {
@@ -109,7 +111,7 @@ test("a restarted browser signs the same player back in; only non-secret metadat
   // Restart: the tab's sessionStorage is gone; the game is listed and opens with no code.
   ({ context, page } = await restart(browser, baseURL, context));
   const calls = track(page);
-  await page.goto("/#/player");
+  await page.goto("/#/"); // saved games are listed on the home page (the return page arrives with #144)
   const link = page.getByRole("link", { name: new RegExp(game.name) });
   await expect(link).toContainText("remembered on this device");
   await link.click();
@@ -356,7 +358,7 @@ test("storage tampering and blocked storage are harmless", async ({ browser, req
   let context = await browser.newContext({ baseURL });
   let page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/#/player");
+  await page.goto("/#/");
   await page.evaluate(() =>
     localStorage.setItem(
       "elimin8.games.v1",

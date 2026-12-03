@@ -78,7 +78,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
       playerContext = await browser.newContext({ baseURL });
       const player = await playerContext.newPage();
       await player.goto(link.href);
-      await expect(player.getByLabel("Lobby code", { exact: true })).toHaveValue(owner.game.invitationCode);
+      // The QR link lands straight on step 2, which names the game.
+      await expect(player.getByRole("heading", { name: /^Joining / })).toContainText(owner.game.name);
+      await expect(player.getByLabel("Lobby code", { exact: true })).toHaveCount(0);
       await fillName(player, `QR player ${viewport.width}`);
       await player.getByRole("button", { name: "Join game", exact: true }).click();
       await expect(player.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();

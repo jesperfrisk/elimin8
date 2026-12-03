@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 // Pass Playwright's isolated `request` fixture, not page.request/context.request:
 // joining issues a remember cookie and must not sign a browser into a fixture.
 // Admissions and recovery codes stay in test memory; this helper writes no storage.
@@ -48,4 +49,30 @@ export async function selfJoinPlayers(request, invitationCode, names) {
     players.push(player);
   }
   return players;
+}
+
+// Two-step join: type the lobby code on step 1 (#/player), press Continue, and wait
+// for step 2 (#/join/<CODE>) where the name and photo go.
+export async function openJoinStep2(page, code, gameName) {
+  await page.goto("/#/player");
+  await page.getByLabel("Lobby code", { exact: true }).fill(code);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.waitForURL(new RegExp(`#/join/${code}$`));
+  await waitForJoinStep2(page, gameName);
+}
+
+// Step 2 is showing: "Joining <game>" plus the name fields (and no lobby code field).
+export async function waitForJoinStep2(page, gameName) {
+  const heading = page.getByRole("heading", { name: /^Joining / });
+  await heading.waitFor();
+  if (gameName) await expect(heading).toContainText(gameName);
+  await expect(page.getByLabel("Lobby code", { exact: true })).toHaveCount(0);
+}
+
+// Stub the lobby lookup for a made-up code, for specs that mock /api/join too.
+export async function stubLobby(page, code = "TEST2345", name = "Stub lobby") {
+  await page.route(`**/api/join/${code}`, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ name, joinable: true }) })
+      : route.fallback());
 }

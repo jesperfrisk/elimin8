@@ -39,6 +39,9 @@ export function readRemembered() {
       gameId: e.gameId,
       name: e.name,
       invitationCode: typeof e.invitationCode === "string" ? e.invitationCode : "",
+      // The player's own display name (already public on the board), so the join page
+      // can say who this device is signed in as. Absent on entries saved earlier.
+      playerName: typeof e.playerName === "string" ? e.playerName.slice(0, 200) : "",
       savedAt: Number(e.savedAt) || 0,
     }));
   } catch {
@@ -61,6 +64,7 @@ export function rememberGame(access) {
     gameId: access.game.id,
     name: access.game.name || "",
     invitationCode: access.game.invitationCode || "",
+    playerName: access.game.me?.name || "",
     savedAt: Date.now(),
   };
   write([entry, ...readRemembered().filter((e) => e.gameId !== entry.gameId)]);

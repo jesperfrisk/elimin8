@@ -12,3 +12,7 @@
 .join-game .join-recovery { border: 1px solid var(--accent); border-radius: 12px; padding: 0.8rem 1rem; margin-top: 1rem; min-width: 0; }
 .join-game .join-recovery h3 { margin: 0 0 0.4rem; }
 .join-game .join-recovery .join-recovery-code { font-size: 1.4rem; margin: 0.8rem 0; }
+.join-game .join-heading { font-size: clamp(1.5rem, 6vw, 2.2rem); margin: 0 0 0.8rem; overflow-wrap: anywhere; }
+.join-game .join-heading strong { color: var(--accent); }
+.join-game .join-return-link { margin: 1rem 0 0; }
+.join-game .alert a { display: inline-block; margin-top: 0.3rem; }
