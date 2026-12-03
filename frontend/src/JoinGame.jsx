@@ -195,7 +195,7 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
                 <p>You are registered, but signing in did not finish. This private code is shown once. Save it somewhere safe to return to your game.</p>
                 <code className="join-recovery-code">{issued.recoveryCode}</code>
                 <div className="actions">
-                  <CopyButton text={`Lobby: ${issued.invitationCode}\nPrivate player recovery code: ${issued.recoveryCode}`} label="Copy recovery code" />
+                  <CopyButton text={`Private player recovery code: ${issued.recoveryCode}`} label="Copy recovery code" />
                   <button type="button" onClick={() => {
                     setIssued(null);
                     setLost(code);

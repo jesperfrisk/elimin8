@@ -187,7 +187,7 @@ test("a lost cookie shows code recovery; wrong and other-game codes fail; the ri
   await page.goto(`/#/player/${game.id}`);
   await expect(page.getByRole("heading", { name: "Sign in again to continue" })).toBeVisible();
   await expect(page.getByText(game.name)).toBeVisible();
-  await expect(page.getByText(game.invitation)).toBeVisible();
+  await expect(page.getByText(game.invitation)).toHaveCount(0); // players never see the invitation code (#150)
   await expect(page.getByLabel("Game invitation code")).toHaveCount(0); // already known
   const code = page.getByLabel("Your private player code");
   // A wrong code and a code from another game are both refused and the form stays.

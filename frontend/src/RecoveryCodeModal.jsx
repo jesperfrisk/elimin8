@@ -26,7 +26,7 @@ function readStashed(gameId, key) {
 
 // Shown over the lobby right after joining, and again on every reload, until the
 // player taps "I've saved it". Deliberately not dismissible by the backdrop or Esc.
-export function RecoveryCodeModal({ gameId, invitationCode }) {
+export function RecoveryCodeModal({ gameId }) {
   const [code, setCode] = useState(() => readStashed(gameId, recoveryKey));
   const [photoProblem] = useState(() => readStashed(gameId, photoProblemKey));
   const dialog = useRef(null);
@@ -66,7 +66,7 @@ export function RecoveryCodeModal({ gameId, invitationCode }) {
         <code className="recovery-code">{code}</code>
         {photoProblem && <p className="recovery-photo-problem" role="alert">Your photo did not upload ({photoProblem}). You are still registered; add it from the lobby.</p>}
         <div className="actions">
-          <CopyButton text={`Lobby: ${invitationCode}\nPrivate player recovery code: ${code}`} label="Copy" />
+          <CopyButton text={`Private player recovery code: ${code}`} label="Copy" />
           <button type="button" onClick={saved}>I’ve saved it</button>
         </div>
       </div>
