@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import mqtt from "mqtt";
 import { request } from "./api";
 import { formatRemaining, useCountdown } from "./Timer";
-import { fitGrid, avatarHue, statusLabel } from "./boardLayout";
+import { fitGrid } from "./boardLayout";
 import { diffNewlyOut, momentDuration, advanceRun, EMPTY_RUN } from "./boardMotion";
 import { getBoardSound } from "./boardSound";
 import { RecapView, useRecap } from "./Recap";
-import { PlayerAvatar } from "./PlayerAvatar";
+import { Tile } from "./BoardTile";
 import "./board.css";
 
 // The public live board at #/board/<gameId>: read-only, no login. It calls only
@@ -298,30 +298,6 @@ function BoardTimer({ board }) {
     );
   }
   return null;
-}
-
-function Tile({ player, ended, moment }) {
-  const label = statusLabel(player.status, ended);
-  return (
-    <li
-      className={`tile ${player.status}${ended && player.status === "active" ? " survivor" : ""}${moment ? ` moment-${moment.kind}` : ""}`}
-      style={{ "--hue": avatarHue(player.id), ...(moment ? { "--moment": `${moment.ms}ms` } : null) }}
-      aria-label={`${player.name}, ${label}`}
-      title={player.name}
-      data-status={player.status}
-    >
-      {/* The picture: the player's photo, or initials when they have none. It dims with .tile-face. */}
-      <div className="tile-art" aria-hidden="true">
-        <div className="tile-face">
-          <PlayerAvatar className="avatar-fill" id={player.id} name={player.name} photoUrl={player.photoUrl} />
-        </div>
-      </div>
-      <div className="tile-caption" aria-hidden="true">
-        <span className="tile-name">{player.name}</span>
-        <span className="tile-status">{label}</span>
-      </div>
-    </li>
-  );
 }
 
 // Compact fallback shown until the recap loads (or if it cannot).

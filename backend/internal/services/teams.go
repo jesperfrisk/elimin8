@@ -210,9 +210,12 @@ func validateTeamStart(g *models.Game) error {
 	return nil
 }
 
-// teamViewFor returns the player's own team only; nil when none applies.
+// teamViewFor returns the player's own team, only once the game has started;
+// nil in the lobby (where the organizer's team setup is still a draft) and when
+// none applies. Members are the joined participants only, each with the photo
+// and status the public live board already shows (#149).
 func teamViewFor(g *models.Game, playerID string) *models.TeamView {
-	if g.Mode != models.ModeTeam {
+	if g.Mode != models.ModeTeam || g.Status == "lobby" {
 		return nil
 	}
 	var mine *models.Player
@@ -224,30 +227,23 @@ func teamViewFor(g *models.Game, playerID string) *models.TeamView {
 	if mine == nil || mine.TeamID == "" {
 		return nil
 	}
-	view := &models.TeamView{Members: []models.VictimView{}}
+	view := &models.TeamView{Members: []models.TeamMemberView{}}
 	for _, t := range g.Teams {
 		if t.ID == mine.TeamID {
 			view.Name = t.Name
 		}
 	}
 	for _, p := range g.Players {
-		if p.TeamID != mine.TeamID {
+		// Setup may assign invitees who never join; starting freezes the roster
+		// to the joined participants. Included teammates stay listed after they
+		// are eliminated or withdraw, so this checks inclusion, not life.
+		if p.TeamID != mine.TeamID || !p.Included {
 			continue
 		}
-		// Lobby setup may assign invitees who never join. Starting freezes the
-		// roster to the joined participants, and an excluded invitee must not
-		// appear as a teammate afterwards. Included teammates stay listed after
-		// they are eliminated or withdraw, so this checks inclusion, not life.
-		if g.StartedAt != nil && !p.Included {
-			continue
-		}
-		member := models.VictimView{ID: p.ID, Name: p.Name}
-		if g.StartedAt != nil {
-			// Photos of players in a started game are already public on the
-			// board; teammates get theirs so the team panel can show them (#146).
-			member.PhotoURL = PhotoURL(g.ID, p.PhotoID)
-		}
-		view.Members = append(view.Members, member)
+		view.Members = append(view.Members, models.TeamMemberView{
+			ID: p.ID, Name: p.Name, Status: boardStatus(p),
+			PhotoURL: PhotoURL(g.ID, p.PhotoID),
+		})
 	}
 	return view
 }
