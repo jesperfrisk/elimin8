@@ -16,7 +16,7 @@ rules and the [CHANGELOG](CHANGELOG.md) for what has shipped.
 - [x] Implement mutual elimination confirmation
 - [x] Transfer victims and missions automatically
 - [x] Support confirmed player withdrawals
-- [x] Create privacy-safe Kill Board
+- [x] Create privacy-safe Kill Board (replaced by the live board in the player menu's Board tab, #148)
 - [x] Track kills privately
 - [x] Support optional game timers
 - [x] Detect individual and team winners
@@ -43,7 +43,7 @@ Joining fixture preparation (#94) moved the remaining ordinary browser setups to
 | Mutual elimination confirmation | [Elimination service](backend/internal/services/eliminations.go) | [Confirmation, decline, concurrency and privacy tests](backend/internal/services/eliminations_test.go) |
 | Automatic victim/mission transfer | [Elimination service](backend/internal/services/eliminations.go) | Circle/transfer tests in [elimination tests](backend/internal/services/eliminations_test.go) and [team audit](backend/internal/services/team_victim_audit_test.go) |
 | Confirmed withdrawals | [PR #28](https://github.com/jesperfrisk/elimin8/pull/28) | [Withdrawal tests](backend/internal/services/withdrawals_test.go), including transfers without a kill and concurrent confirmations |
-| Privacy-safe Kill Board | [PR #30](https://github.com/jesperfrisk/elimin8/pull/30) | [Exact-field, ordering and inclusion tests](backend/internal/services/killboard_test.go) |
+| Privacy-safe Kill Board (removed in #148; the privacy-safe live board replaces it) | [PR #30](https://github.com/jesperfrisk/elimin8/pull/30) | Historical: `killboard_test.go` was deleted with the endpoint; the public board payload is covered by [board tests](backend/internal/services/board_test.go) |
 | Private confirmed kills | [PR #24](https://github.com/jesperfrisk/elimin8/pull/24) | [Kill tests](backend/internal/services/kills_test.go), including `TestKillCountsNeverInAnyAPIResponse` |
 | Optional timers | [Timer service](backend/internal/services/timer.go) | [Timer tests](backend/internal/services/timer_test.go) and [browser timer test](frontend/tests/timer.spec.js) |
 | Individual/team winners | [PR #31](https://github.com/jesperfrisk/elimin8/pull/31), corrected by [PR #61](https://github.com/jesperfrisk/elimin8/pull/61) | [Winner tests](backend/internal/services/winners_test.go), including singleton-team elimination and withdrawal |
@@ -133,3 +133,4 @@ Playtest fixes round 2 (#142):
 - [x] Mission on the death-confirmation banner (#147): the killer's mission is snapshotted onto the claim when reported and shown to the victim in the sticky banner (victim, killer and organizer only, pending claims only; never other players, board, recap, killboard or public); the receipt after accept shows the same mission; legacy pending claims fall back to the killer's current mission. Other #142 items are tracked separately.
 - [x] Photos fully optional (#146): no start gate or lobby nag, `PlayerAvatar` initials on every surface that shows a player (board, hunt card, team panel, start modal, recap). Reverses #126's gate and #124's nag. Playwright specs updated statically; run `make frontend-test` to confirm.
 - [x] Organizer reroll (#151): per-player and reroll-all of target and mission (organizer only, active game), 409 while an affected hunter has a pending claim, and a dismissible Hunt notice for affected players only. In a team game a single reroll is refused when the player's next target would be a teammate. Playwright spec added statically; run `make frontend-test` to confirm.
+- [x] Board tab shows the live board and the Kill Board is removed (#148): the menu's Board tab renders the TV board (`Board.jsx` with `embedded`: photo/initials tiles, numbers, status, timer, elimination moments, sound, fullscreen, recap) from the public board API and MQTT; `KillBoard.jsx` and `GET /api/games/{id}/killboard` are deleted (the Phase 1 "Kill Board" item above was replaced by the live board). The organizer's in-game screen no longer has a Kill Board panel.
