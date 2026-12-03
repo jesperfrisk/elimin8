@@ -127,3 +127,7 @@ Playtest fixes (#118):
 - [x] Sticky "Were you eliminated?" banner (#128): pinned to the top of every game screen with Accept and Decline in it, live over MQTT, on load, `aria-live`, vibration where supported; replaces the inline prompt.
 - [x] Hamburger menu for the active game (#127): Hunt (default), Team (team games only), Board and Me sections for players; lobby, finished and organizer screens unchanged.
 - [x] Stale Playwright specs fixed (#139): withdrawal, games, teams and team-victim-audit updated for the redesign (static check only; run `make frontend-test` to confirm).
+
+Playtest fixes round 2 (#142):
+
+- [x] Mission on the death-confirmation banner (#147): the killer's mission is snapshotted onto the claim when reported and shown to the victim in the sticky banner (victim, killer and organizer only, pending claims only; never other players, board, recap, killboard or public); the receipt after accept shows the same mission; legacy pending claims fall back to the killer's current mission. Other #142 items are tracked separately.

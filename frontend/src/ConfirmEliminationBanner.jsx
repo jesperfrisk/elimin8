@@ -55,9 +55,19 @@ export function ConfirmEliminationBanner({ game, access, action, busy }) {
       {incoming && (
         <section className="elimination-banner" aria-label="Elimination confirmation">
           <h2>Were you eliminated?</h2>
-          <p>
-            <strong>{killer}</strong> says they got you. Accepting eliminates you.
-          </p>
+          {incoming.mission ? (
+            <>
+              <p className="elimination-banner-claim">
+                <strong>{killer}</strong> says they got you with the mission:
+              </p>
+              <blockquote className="elimination-banner-mission">{incoming.mission}</blockquote>
+              <p>Accepting eliminates you.</p>
+            </>
+          ) : (
+            <p>
+              <strong>{killer}</strong> says they got you. Accepting eliminates you.
+            </p>
+          )}
           {error && (
             <p className="elimination-banner-error" role="alert">
               {error}
