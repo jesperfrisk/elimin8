@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { selfJoin, fillName } from "./helpers/selfJoin.js";
+import { selfJoin, fillName, readRecoveryCode, acknowledgeRecovery } from "./helpers/selfJoin.js";
 import { startIndividualViaModal } from "./helpers/startModal.js";
 import mqtt from "mqtt";
 
@@ -59,9 +59,8 @@ test("manual player self-join, organizer roster, and live start/end", async ({
     await expect(player.getByRole("heading", { name: /^Joining / })).toBeVisible();
     await fillName(player, "Alice");
     await player.getByRole("button", { name: "Join game", exact: true }).click();
-    await expect(player.getByRole("heading", { name: "Save your recovery code" })).toBeVisible();
-    expect(await player.locator(".join-recovery-code").textContent()).toHaveLength(8);
-    await player.getByRole("button", { name: "Continue to game", exact: true }).click();
+    expect(await readRecoveryCode(player)).toHaveLength(8);
+    await acknowledgeRecovery(player);
     await expect(
       player.getByRole("heading", {
         name: "Your place in the lobby is confirmed.",

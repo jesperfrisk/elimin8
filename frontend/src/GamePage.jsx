@@ -6,6 +6,7 @@ import { PlayerView } from "./PlayerView";
 import { PanelSlot, lobbyPanels, inGamePanels, gameOverPanels, huntPanels, teamPanels, boardPanels, mePanels } from "./slots";
 import { GameMenu, GAME_SECTIONS, useGameSection } from "./GameMenu";
 import { ConfirmEliminationBanner } from "./ConfirmEliminationBanner";
+import { RecoveryCodeModal } from "./RecoveryCodeModal";
 
 export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost }) {
   const { game, connection, error, refresh } = useGame(access, { onRenew, onLost });
@@ -82,6 +83,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
     <>
       {/* A pending "were you eliminated?" claim is pinned to the top of every screen. */}
       <ConfirmEliminationBanner {...panelProps} />
+      {/* A just-joined player's one-time recovery code, until they confirm they saved it. */}
+      {!organizer && <RecoveryCodeModal gameId={access.game?.id || game.id} invitationCode={game.invitationCode} />}
       <div className="breadcrumbs">
         <a href={`#/${access.role}`}>
           ← {organizer ? "Organizer desk" : "Your games"}

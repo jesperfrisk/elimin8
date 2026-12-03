@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { readAccess, request } from "./api";
 import { exchangeSession, readRemembered, rememberGame } from "./rememberedGames";
 import { CopyButton } from "./common";
+import { stashRecoveryCode } from "./RecoveryCodeModal";
 import { uploadPhoto } from "./PhotoUpload";
 import { shrinkPhoto, checkPhotoFile } from "./photoImage";
 import "./join-game.css";
@@ -23,7 +24,7 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
   const [error, setError] = useState("");
   const [different, setDifferent] = useState("");
   const [lost, setLost] = useState("");
-  const [issued, setIssued] = useState(null);
+  const [issued, setIssued] = useState(null); // only for registration_incomplete: there is no lobby to land in
   const [photo, setPhoto] = useState(null); // { blob, previewUrl }: chosen, uploaded right after registration
   const [photoError, setPhotoError] = useState("");
   const [preparing, setPreparing] = useState(false);
@@ -125,7 +126,7 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
             if (recoveryCode) {
               rememberGame(admission);
               // The photo is optional and never undoes the registration: a failed
-              // upload is reported next to the recovery code and retried in the lobby.
+              // upload is retried from the lobby's photo panel.
               let photoProblem = "";
               if (photo) {
                 try {
@@ -134,8 +135,10 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
                   photoProblem = uploadFailure.message || "The photo did not upload.";
                 }
               }
-              setIssued({ recoveryCode, access: admission, invitationCode: code, photoProblem });
-            } else admitted(admission);
+              // The lobby shows the recovery code in a modal until the player confirms it.
+              stashRecoveryCode(admission.game.id, recoveryCode, photoProblem);
+            }
+            admitted(admission);
           } catch (failure) {
             if (failure.code === "registration_incomplete" && failure.recoveryCode) {
               setIssued({ recoveryCode: failure.recoveryCode, invitationCode: code, incomplete: true });
@@ -181,7 +184,6 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
                 )}
                 {preparing && <p role="status">Preparing your photo…</p>}
                 {photoError && <p className="photo-error" role="alert">{photoError}</p>}
-                {issued?.photoProblem && <p className="photo-error" role="alert">Your photo did not upload ({issued.photoProblem}). You are still registered; add it from the lobby.</p>}
               </div>
               <input ref={camera} type="file" accept="image/*" capture="user" hidden onChange={choosePhoto} data-testid="join-photo-camera" />
               <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={choosePhoto} data-testid="join-photo-gallery" />
@@ -190,21 +192,15 @@ export function JoinGame({ invitationCode = "", gameName = "", admitted }) {
             {issued ? (
               <div className="join-recovery" role="group" aria-labelledby="recovery-heading">
                 <h3 id="recovery-heading">Save your recovery code</h3>
-                <p>{issued.incomplete ? "You are registered, but signing in did not finish." : "Your place is registered. This device will remember your game."} This private code is shown once. Save it somewhere safe to return if cookies are cleared or you use another browser.</p>
+                <p>You are registered, but signing in did not finish. This private code is shown once. Save it somewhere safe to return to your game.</p>
                 <code className="join-recovery-code">{issued.recoveryCode}</code>
                 <div className="actions">
                   <CopyButton text={`Lobby: ${issued.invitationCode}\nPrivate player recovery code: ${issued.recoveryCode}`} label="Copy recovery code" />
                   <button type="button" onClick={() => {
-                    const access = issued.access;
-                    if (access) {
-                      setIssued(null);
-                      admitted(access);
-                    } else {
-                      setIssued(null);
-                      setLost(code);
-                      setError("Use the private player code you just saved to return as the same player.");
-                    }
-                  }}>{issued.incomplete ? "I saved it; recover my player" : "Continue to game"}</button>
+                    setIssued(null);
+                    setLost(code);
+                    setError("Use the private player code you just saved to return as the same player.");
+                  }}>I saved it; recover my player</button>
                 </div>
               </div>
             ) : (

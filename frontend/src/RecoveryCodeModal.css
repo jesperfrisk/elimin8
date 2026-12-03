@@ -1,0 +1,40 @@
+.recovery-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 12, 10, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1rem;
+}
+.recovery-modal {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  display: grid;
+  gap: 0.8rem;
+  outline: none;
+  min-width: 0;
+}
+.recovery-modal h2,
+.recovery-modal p {
+  margin: 0;
+}
+.recovery-code {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  font-size: 1.6rem;
+  margin: 0.4rem 0;
+}
+.recovery-modal .recovery-photo-problem {
+  color: var(--eliminated);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.recovery-modal .actions > button {
+  max-width: 100%;
+  white-space: normal;
+}
