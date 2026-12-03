@@ -30,6 +30,7 @@ test("organizer rerolls one player and their Hunt shows a dismissible notice", a
   await playerPage.goto("/");
   await playerPage.evaluate((a) => sessionStorage.setItem("elimin8.access.v1", JSON.stringify([a])), admission);
   await playerPage.goto(`/#/player/${owner.game.id}`);
+  await playerPage.reload();
   await expect(playerPage.getByRole("heading", { name: "The game is on" })).toBeVisible();
   await expect(playerPage.getByTestId("reroll-notice")).toHaveCount(0);
 
@@ -37,7 +38,7 @@ test("organizer rerolls one player and their Hunt shows a dismissible notice", a
     expect(dialog.message()).toContain(`${x.name} gets a new target and mission`);
     dialog.accept();
   });
-  await organizer.getByRole("row").filter({ hasText: x.name }).getByRole("button", { name: "Reroll", exact: true }).click();
+  await organizer.getByRole("row").filter({ has: organizer.locator("strong", { hasText: x.name }) }).getByRole("button", { name: "Reroll", exact: true }).click();
 
   const notice = playerPage.getByTestId("reroll-notice");
   await expect(notice).toBeVisible();
