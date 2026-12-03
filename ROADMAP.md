@@ -130,6 +130,7 @@ Playtest fixes (#118):
 
 Playtest fixes round 2 (#142):
 
+- [x] Two-step join (#143): `#/player` is the lobby code and Continue, `#/join/<CODE>` (also the QR target) is the name and photo page, backed by a rate-limited `GET /api/join/{code}` lookup returning only `{name, joinable}`; "already in as <name>" for a browser that joined; the private-code panel and saved games move off the join pages (the `#/return` page is #144).
 - [x] Mission on the death-confirmation banner (#147): the killer's mission is snapshotted onto the claim when reported and shown to the victim in the sticky banner (victim, killer and organizer only, pending claims only; never other players, board, recap, killboard or public); the receipt after accept shows the same mission; legacy pending claims fall back to the killer's current mission. Other #142 items are tracked separately.
 - [x] Photos fully optional (#146): no start gate or lobby nag, `PlayerAvatar` initials on every surface that shows a player (board, hunt card, team panel, start modal, recap). Reverses #126's gate and #124's nag. Playwright specs updated statically; run `make frontend-test` to confirm.
 - [x] Organizer reroll (#151): per-player and reroll-all of target and mission (organizer only, active game), 409 while an affected hunter has a pending claim, and a dismissible Hunt notice for affected players only. In a team game a single reroll is refused when the player's next target would be a teammate. Playwright spec added statically; run `make frontend-test` to confirm.

@@ -7,6 +7,20 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Two-step join (#143, part of #142, decisions 1 and 2): `#/player` is only the lobby
+  code and **Continue**, which checks the code first so a wrong one is rejected there;
+  `#/join/<CODE>` (also the QR target) shows "Joining <game>" with first name, surname,
+  the optional photo and **Join game**. A bad or stale code explains itself with a way
+  back, a started or ended game points returning players to `#/return`, and a browser
+  that already joined the lobby sees "You're already in as <name>" with Continue or
+  Register a different player. The private-code panel and the saved-games list leave
+  the join pages for a small "Already playing?" link to `#/return` (built in #144; the
+  link may 404 until it lands). New unauthenticated `GET /api/join/{code}` returns only
+  `{name, joinable}` for an open lobby, `404`/`400` for an unknown or invalid code and
+  `409` `game_started`/`game_ended` otherwise, never the game id or players, with its
+  own budget of 60 lookups a minute per client address (and `429` with `Retry-After`).
+  The remembered-games metadata now also keeps the player's own display name so the
+  page can say who this device is.
 - Organizer reroll (#151, part of #142, decision 10): a safety valve while a game is active. **Reroll** on a living player's roster row gives that player a new target and mission: they keep their hunter, their current victim is moved to a random team-safe place elsewhere in the circle, so exactly three players' targets change (the player, the victim's new hunter, and the victim), and the other two keep their missions. **Reroll all** re-deals the whole living circle (team-safe, falling back like elimination repair when no safe circle exists) and every mission. Both ask for confirmation that states what changes. New `POST /api/games/{id}/players/{player}/reroll` and `POST /api/games/{id}/reroll` (organizer only, one revision-checked write); they answer 409 with a clear message when no different valid placement exists (too few players, or in a team game the player's next target would be a teammate), outside an active game, or "Wait until <name> has answered" while an affected hunter has a pending claim. Affected players get `me.assignmentChangedAt` on their own view only and see a dismissible "The organizer gave you a new target or mission" notice on Hunt with one vibration (dismissal is remembered per reroll); it never says why or who else changed. Go tests cover the invariants (one cycle, exactly three changes, hunter unchanged, team-safe, fallback, refusals, no marker leak); Playwright `reroll.spec.js` added (not run).
 
 ### Changed
