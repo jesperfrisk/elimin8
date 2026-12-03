@@ -83,8 +83,7 @@ export function SavedGames({ saved, role, empty }) {
             <span>
               <strong>{a.game.name}</strong>
               <small>
-                {a.role === "organizer" ? "Organizer" : "Player"} ·{" "}
-                {a.game.invitationCode}
+                {a.role === "organizer" ? `Organizer · ${a.game.invitationCode}` : "Player"}
                 {a.remembered ? " · remembered on this device" : ""}
               </small>
             </span>

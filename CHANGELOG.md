@@ -5,6 +5,20 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Changed
+
+- Invitation code hidden from players (#150, part of #142, decision 9): the game invitation
+  code is **UI only** hidden. Players no longer see it in the lobby, in an active game, as an
+  eliminated or withdrawn player, or after the game ends; the "Game invitation code" stat
+  and copy button on the game page are organizer-only, and the organizer still sees the
+  code, the QR and the copy buttons. The return page and home no longer print the code on
+  player entries (organizer entries keep it), the sign-in-again form no longer shows it
+  (it is still sent in the request), and the recovery-code **Copy** (modal and the inline
+  `registration_incomplete` fallback) now copies only the private player code, no longer
+  `Lobby: <code>`. Explicit product-owner decision: the **API keeps returning
+  `invitationCode` to players** (private-code login and saved games need it), an
+  exception to the rule that a role must not receive data it may not see.
+
 ### Added
 
 - Recovery code as a lobby modal (#145, part of #142, decision 4): **Join game** now goes

@@ -43,9 +43,11 @@ test("a private code from a fresh browser admits the player to #/player/<id>", a
     // game remembered on this device in another tab.
     await page.goto("/#/return");
     await expect(page.locator(".game-link").filter({ hasText: owner.game.name })).toContainText("Player");
+    await expect(page.locator(".game-link").filter({ hasText: owner.game.name })).not.toContainText(owner.game.invitationCode); // #150
     const other = await context.newPage();
     await other.goto("/#/return");
     await expect(other.locator(".game-link").filter({ hasText: owner.game.name })).toContainText("remembered on this device");
+    await expect(other.locator(".game-link").filter({ hasText: owner.game.name })).not.toContainText(owner.game.invitationCode); // #150
   } finally {
     await context.close();
   }
@@ -103,7 +105,7 @@ test("this tab's organizer games are listed too, and the organizer page keeps it
   const page = await context.newPage();
   try {
     await page.goto("/#/return");
-    await expect(page.locator(".game-link").filter({ hasText: owner.game.name })).toContainText("Organizer");
+    await expect(page.locator(".game-link").filter({ hasText: owner.game.name })).toContainText(`Organizer · ${owner.game.invitationCode}`); // the organizer still sees it (#150)
     await page.goto("/#/organizer");
     await expect(page.locator(".game-link").filter({ hasText: owner.game.name })).toBeVisible();
   } finally {

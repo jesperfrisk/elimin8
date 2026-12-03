@@ -66,7 +66,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("the recovery modal's Copy puts the lobby and private code on the clipboard", async ({ page, request, context }) => {
+test("the recovery modal's Copy puts only the private code on the clipboard, never the lobby code (#150)", async ({ page, request, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const owner = await createGame(request);
   await page.setViewportSize({ width: 360, height: 800 });
@@ -76,7 +76,8 @@ test("the recovery modal's Copy puts the lobby and private code on the clipboard
   await expect(recoveryModal(page).getByText("Copied", { exact: true })).toBeVisible();
   const clip = await page.evaluate(() => navigator.clipboard.readText());
   expect(clip).toContain(code);
-  expect(clip).toContain(owner.game.invitationCode);
+  expect(clip).not.toContain(owner.game.invitationCode);
+  await expect(page.locator("body")).not.toContainText(owner.game.invitationCode);
   // Reachable at phone width: both buttons stay on screen.
   await expect(recoveryModal(page).getByRole("button", { name: "I’ve saved it" })).toBeInViewport();
 });
