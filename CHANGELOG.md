@@ -7,6 +7,14 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Return page (#144, part of #142, decision 3): `#/return` is the one place for coming
+  back to a game. It has the private-code form (game invitation code and private player
+  code, which admits the same player to `#/player/<id>`) and the **Return to a game**
+  list of games this device remembers and this tab can open, with an empty state. The
+  home page swaps its inline saved-games list for a **Return to a game →** button, and
+  the join pages' "Already playing?" link (added in #143) now has somewhere to go. The
+  organizer page keeps its own list. This closes the gap where a new browser with no
+  remembered game had no screen for the private-code form.
 - Two-step join (#143, part of #142, decisions 1 and 2): `#/player` is only the lobby
   code and **Continue**, which checks the code first so a wrong one is rejected there;
   `#/join/<CODE>` (also the QR target) shows "Joining <game>" with first name, surname,
