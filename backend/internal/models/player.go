@@ -22,6 +22,10 @@ type Player struct {
 	// Always persist the empty value so removing a photo clears MongoDB's field.
 	PhotoID string `bson:"photoId"`
 
+	// AssignmentChangedAt marks the last organizer reroll that changed this
+	// player's target or mission. Only ever shown on the player's own view.
+	AssignmentChangedAt *time.Time `bson:"assignmentChangedAt,omitempty"`
+
 	// Reserved for Phase 1 features; not exposed in any view yet.
 	TeamID         string     `bson:"teamId,omitempty"`
 	WithdrawnAt    *time.Time `bson:"withdrawnAt,omitempty"`
