@@ -30,6 +30,10 @@ type PlayerView struct {
 	// Only ever set on the player's own "me" view: when the organizer last
 	// rerolled this player's target or mission. It never says why or who else.
 	AssignmentChangedAt *time.Time `json:"assignmentChangedAt,omitempty"`
+	// Only ever set on the player's own "me" view: the organizer took them out
+	// of the running game (status says removed vs eliminated). Never on the
+	// organizer's player list or any other player's view.
+	RemovedByOrganizer bool `json:"removedByOrganizer,omitempty"`
 	// Only ever set on the victim's own "me" view after a confirmed elimination.
 	Elimination *EliminationReceipt `json:"elimination,omitempty"`
 }

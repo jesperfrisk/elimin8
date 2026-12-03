@@ -90,7 +90,7 @@ func gameError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrConflict):
 		status = 409
 		message = "The game changed while you were working. Refresh the game and try again."
-	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady), errors.Is(err, services.ErrRerollUnavailable), errors.Is(err, services.ErrRerollImpossible):
+	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady), errors.Is(err, services.ErrRerollUnavailable), errors.Is(err, services.ErrRerollImpossible), errors.Is(err, services.ErrNotActive), errors.Is(err, services.ErrNotPlaying):
 		status = 409
 		message = err.Error()
 	case errors.Is(err, services.ErrTeamSetup), errors.Is(err, services.ErrNoValidAssignment):

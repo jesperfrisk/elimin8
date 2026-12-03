@@ -70,6 +70,7 @@ func View(g *models.Game, a models.Access) models.GameView {
 		for i := range g.Players {
 			if g.Players[i].ID == a.PlayerID {
 				v.Me.AssignmentChangedAt = g.Players[i].AssignmentChangedAt
+				v.Me.RemovedByOrganizer = g.Players[i].RemovedByOrganizer
 			}
 		}
 	}

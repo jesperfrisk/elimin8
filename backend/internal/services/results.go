@@ -93,7 +93,7 @@ func resultTeams(g *models.Game, winners []models.ResultWinner) []models.ResultT
 		if !p.Included || !ok {
 			continue
 		}
-		m := models.ResultMember{ID: p.ID, Name: p.Name, PhotoURL: PhotoURL(g.ID, p.PhotoID), Kills: p.ConfirmedKills, Fate: models.FateSurvived}
+		m := models.ResultMember{ID: p.ID, Name: p.Name, PhotoURL: PhotoURL(g.ID, p.PhotoID), Kills: p.ConfirmedKills, Fate: models.FateSurvived, ByOrganizer: p.RemovedByOrganizer}
 		switch {
 		case p.WithdrawnAt != nil:
 			m.Fate = models.FateWithdrew

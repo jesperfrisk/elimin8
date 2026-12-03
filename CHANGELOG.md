@@ -7,6 +7,23 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Organizer can remove or eliminate a player during an active game (#167, part 2 of 2 after
+  #166), for people who go home and forget to withdraw. Two roster buttons for every living
+  player, each with a confirmation ("<name> leaves the game; their hunter gets a new target
+  and mission. No kill is counted. This cannot be undone."): **Remove** (status `withdrawn`,
+  `DELETE /api/games/{id}/players/{player}`, which now branches on the game status) and
+  **Eliminate** (status `eliminated`, new `POST /api/games/{id}/players/{player}/eliminate`).
+  Neither credits a kill: both work like a confirmed withdrawal in one revision-checked
+  write. The hunter inherits the victim and mission, the winner check and team-circle or
+  fallback repair run (so removing down to one survivor or one team ends the game), pending
+  claims involving the player are cancelled and their pending withdrawal request is dropped.
+  The player's record is kept and marked. The affected player sees "The organizer removed
+  you from the game" or "The organizer eliminated you" in their own view only
+  (`me.removedByOrganizer`); the hunter gets the same dismissible new-target notice as after
+  a reroll. Team results and the recap show "Eliminated by the organizer" or "Left the game"
+  and never a killer; organizer eliminations are not counted as kills or as recap
+  elimination awards. 403 for players, 404 for an unknown player, 409 when the game is not
+  active (an ended game stays 409) or the player is already out.
 - Organizer can remove a player from the lobby (#166, part 1 of 2; the in-game variant is
   #167): a **Remove** button on every roster row while the game is still in the lobby, with
   a confirmation ("Remove <name> from the lobby? They can join again with the lobby code.";
