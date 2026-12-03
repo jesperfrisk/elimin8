@@ -8,6 +8,7 @@ import { JoinPage } from "./JoinPage";
 import { ReturnPage } from "./ReturnPage";
 import { PlayerGateway } from "./PlayerGateway";
 import { GamePage } from "./GamePage";
+import { RemovedNotice } from "./RemovedNotice";
 import { Board } from "./Board";
 
 function useRoute() {
@@ -29,6 +30,8 @@ export function App() {
   const [remembered, setRemembered] = useState(readRemembered);
   // Games whose sign-in ended in this tab: ask for the code instead of retrying the cookie.
   const [ended, setEnded] = useState({});
+  // Games this device's player was removed from by the organizer (shown until they rejoin).
+  const [removed, setRemoved] = useState({});
   const [secret, setSecret] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,6 +60,7 @@ export function App() {
     setSaved(readAccess());
     setRemembered(readRemembered());
     clearEnded(access.game.id);
+    setRemoved(({ [access.game.id]: _rejoined, ...rest }) => rest);
   }
   function admitted(access) {
     store(access);
@@ -77,6 +81,16 @@ export function App() {
     forgetAccess(access);
     setSaved(readAccess());
     setEnded((current) => ({ ...current, [access.game.id]: true }));
+  }
+  // The organizer removed this player from the lobby: the server already revoked every
+  // sign-in, so drop this device's tab access and saved game and say so (not "sign in again").
+  function playerRemoved(gameId, invitationCode) {
+    const entry = readAccess().find((a) => a.role === "player" && a.game.id === gameId);
+    if (entry) forgetAccess(entry);
+    forgetRemembered(gameId);
+    setSaved(readAccess());
+    setRemembered(readRemembered());
+    setRemoved((current) => ({ ...current, [gameId]: { invitationCode } }));
   }
   // Sign out revokes the remembered credential on the server first. If that fails
   // the player stays signed in and is told, so a shared device never looks signed
@@ -172,8 +186,11 @@ export function App() {
             hideSecret={() => setSecret(null)}
             onRenew={renewed}
             onLost={() => accessLost(access)}
+            onRemoved={() => playerRemoved(gameId, access.game.invitationCode)}
             onForget={() => signOut(access)}
           />
+        ) : gameId && role === "player" && removed[gameId] ? (
+          <RemovedNotice invitationCode={removed[gameId].invitationCode} />
         ) : gameId && role === "player" ? (
           <PlayerGateway
             key={gameId}
@@ -182,6 +199,7 @@ export function App() {
             ended={!!ended[gameId]}
             onRestored={restored}
             onAdmitted={admitted}
+            onRemoved={() => playerRemoved(gameId, remembered.find((r) => r.gameId === gameId)?.invitationCode)}
             onRemove={() => removeRemembered(gameId)}
             run={run}
             busy={busy}

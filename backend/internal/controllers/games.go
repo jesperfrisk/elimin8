@@ -59,6 +59,10 @@ func gameError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	message := "Something went wrong. Please try again."
 	switch {
+	case errors.Is(err, services.ErrPlayerRemoved):
+		// Machine-readable so the removed player's tab can show its own state.
+		gameJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error(), "code": "player_removed"})
+		return
 	case errors.Is(err, services.ErrInvalid):
 		status = 400
 		message = "Check the supplied values and their lengths."

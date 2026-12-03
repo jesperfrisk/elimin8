@@ -5,6 +5,22 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ## Unreleased
 
+### Added
+
+- Organizer can remove a player from the lobby (#166, part 1 of 2; the in-game variant is
+  #167): a **Remove** button on every roster row while the game is still in the lobby, with
+  a confirmation ("Remove <name> from the lobby? They can join again with the lobby code.";
+  no undo). `DELETE /api/games/{id}/players/{player}` (organizer only, 204) removes the
+  player completely in one revision-checked write: roster, team membership, pending
+  withdrawals and the live player count; their photo object is deleted best effort (a
+  storage failure never fails the removal). Their access tokens and remembered sign-ins stop
+  working, and their open tab shows "You were removed from this lobby" with a **Join again**
+  link instead of a sign-in loop (the 401 carries `code: "player_removed"`). Nobody is
+  blocked: the same person can join again with the lobby code as a new player. 403 for
+  players, 404 for an unknown player, 409 once the game has started or ended. Display
+  numbers are now one past the highest existing number, so a number is never reused after a
+  removal.
+
 ### Changed
 
 - Invitation code hidden from players (#150, part of #142, decision 9): the game invitation

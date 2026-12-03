@@ -23,6 +23,15 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const reroll = useReroll({ game, access, action });
   const players = game.players || [];
   const lobby = game.status === "lobby";
+  // Lobby only: the server refuses once the game has started. No undo, but the
+  // person can join again with the lobby code.
+  function removePlayer(p) {
+    if (!window.confirm(`Remove ${p.name} from the lobby? They can join again with the lobby code.`)) return;
+    action(async () => {
+      await request(`/api/games/${game.id}/players/${p.id}`, { method: "DELETE", token: access.token });
+      setIssued((prev) => prev.filter((x) => x.id !== p.id));
+    });
+  }
   function transition(name) {
     if (!window.confirm("End this game? This cannot be undone.")) return;
     run(async () => {
@@ -183,6 +192,16 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
                             >
                               Reset code
                             </button>
+                            {lobby && (
+                              <button
+                                className="text-button danger"
+                                disabled={busy}
+                                aria-label={`Remove ${p.name}`}
+                                onClick={() => removePlayer(p)}
+                              >
+                                Remove
+                              </button>
+                            )}
                             </div>
                           )}
                       </td>
