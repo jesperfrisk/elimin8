@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode"
@@ -23,6 +24,39 @@ var (
 	// ErrNameTaken means another player in the game already has an equivalent name.
 	ErrNameTaken = errors.New("that name is already taken in this game")
 )
+
+// ErrLobbyEnded is ErrLobbyClosed for a game that has finished (errors.Is still
+// matches ErrLobbyClosed), so callers can tell "started" from "ended".
+var ErrLobbyEnded = fmt.Errorf("this game has ended: %w", ErrLobbyClosed)
+
+// LobbyLookup is everything an unauthenticated visitor learns from a lobby code:
+// the game's name and that it accepts players. No game id, players or counts.
+type LobbyLookup struct {
+	Name     string `json:"name"`
+	Joinable bool   `json:"joinable"`
+}
+
+// LookupLobby resolves a lobby code for the join page. An unknown code is
+// ErrNotFound; a game that has started is ErrLobbyClosed and one that has ended
+// is ErrLobbyEnded, so the page can say which. It never returns anything else
+// about the game.
+func (s *GameService) LookupLobby(ctx context.Context, invitation string) (LobbyLookup, error) {
+	code := NormalizeCode(invitation)
+	if code == "" || len(invitation) > 32 {
+		return LobbyLookup{}, ErrInvalid
+	}
+	g, err := s.repo.ByCode(ctx, code)
+	if err != nil {
+		return LobbyLookup{}, err
+	}
+	switch g.Status {
+	case "lobby":
+		return LobbyLookup{Name: g.Name, Joinable: true}, nil
+	case "ended":
+		return LobbyLookup{}, ErrLobbyEnded
+	}
+	return LobbyLookup{}, ErrLobbyClosed
+}
 
 // RegistrationIncompleteError means the player was registered (the name is now
 // taken and the private code exists) but the sign-in could not be completed, so

@@ -1,4 +1,4 @@
-import { fillName, splitFixtureName } from "./helpers/selfJoin.js";
+import { fillName, splitFixtureName, openJoinStep2, waitForJoinStep2, stubLobby } from "./helpers/selfJoin.js";
 import { test, expect } from "@playwright/test";
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
@@ -8,9 +8,10 @@ async function createGame(request) {
   return response.json();
 }
 async function submitJoin(page, invitation, name, { link = false } = {}) {
-  await page.goto(link ? `/#/join/${invitation}` : "/#/player");
-  if (link) await expect(page.getByLabel("Lobby code", { exact: true })).toHaveValue(invitation);
-  else await page.getByLabel("Lobby code", { exact: true }).fill(invitation);
+  if (link) {
+    await page.goto(`/#/join/${invitation}`);
+    await waitForJoinStep2(page);
+  } else await openJoinStep2(page, invitation);
   await fillName(page, name);
   await page.getByRole("button", { name: "Join game", exact: true }).click();
 }
@@ -97,10 +98,14 @@ test("lost-cookie recovery returns the same player in an ended game", async ({ p
   await context.clearCookies();
   await page.evaluate(() => sessionStorage.clear());
   expect((await request.post(`/api/games/${owner.game.id}/end`, { headers: auth(owner.token) })).status()).toBe(200);
+  // An ended game no longer takes the join page: it points a returning player to the return page.
   await page.goto(`/#/join/${owner.game.invitationCode}`);
-  await page.getByRole("button", { name: "Continue to game", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("remembered sign-in has ended");
-  await page.getByLabel("Game invitation code", { exact: true }).fill(owner.game.invitationCode);
+  await expect(page.getByRole("heading", { name: "Can’t open this lobby" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Return to your game/ })).toHaveAttribute("href", "#/return");
+  // The remembered game asks for the private code once the cookie is gone.
+  await page.goto(`/#/player/${owner.game.id}`);
+  await page.reload(); // the app still holds the old admission in memory until it reloads
+  await expect(page.getByRole("heading", { name: "Sign in again to continue" })).toBeVisible();
   await page.getByLabel("Your private player code", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Enter game" }).click();
   await expect(page.getByText("Playing as Alice Tester", { exact: true })).toBeVisible();
@@ -111,11 +116,14 @@ test("lost-cookie recovery returns the same player in an ended game", async ({ p
 });
 
 test("join failures preserve recovery and uncertain responses explain safe retry", async ({ page }) => {
+  await stubLobby(page);
   await page.goto("/#/join/TEST2345");
+  await waitForJoinStep2(page);
   await fillName(page, "Alice");
   const cases = [
     [409, { code: "lobby_closed", error: "Closed" }, "closed to new players"],
-    [404, { error: "Not found" }, "Check the lobby code"],
+    [404, { error: "Not found" }, "couldn’t find that lobby"],
+    [400, { error: "Invalid" }, "first and last name are filled in"],
     [429, { error: "Limited" }, "Too many attempts"],
     [503, { error: "Unavailable" }, "could not confirm whether registration finished"],
   ];
@@ -123,7 +131,7 @@ test("join failures preserve recovery and uncertain responses explain safe retry
     await page.route("**/api/join", (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
     await page.getByRole("button", { name: "Join game", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText(message);
-    await expect(page.getByRole("button", { name: "Enter game" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Join game", exact: true })).toBeEnabled();
     await page.unroute("**/api/join");
   }
   await page.route("**/api/join", (route) => route.abort());
@@ -134,13 +142,16 @@ test("join failures preserve recovery and uncertain responses explain safe retry
 test("incomplete registration preserves its one-time recovery code without logging or storing it", async ({ page }) => {
   const code = "SECRET42";
   await page.route("**/api/join", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "registration_incomplete", recoveryCode: code, error: "Signing in did not finish." }) }));
+  await stubLobby(page);
   await submitJoin(page, "TEST2345", "Alice", { link: true });
   expect(await readCode(page)).toBe(code);
   expect(await storage(page)).not.toContain(code);
   await page.getByRole("button", { name: "I saved it; recover my player" }).click();
-  await expect(page.getByRole("alert")).toContainText("recovery form below");
+  await expect(page.getByRole("alert")).toContainText("return as the same player");
   await expect(page.locator(".join-recovery-code")).toHaveCount(0);
-  await expect(page.getByLabel("Your private player code")).toBeVisible();
+  // The private-code form is not on the join pages any more; a link leads to it.
+  await expect(page.getByRole("link", { name: /Return with your private code/ })).toHaveAttribute("href", "#/return");
+  await expect(page.getByLabel("Your private player code")).toHaveCount(0);
 });
 
 test("a busy registration cannot be submitted twice", async ({ page }) => {
@@ -152,7 +163,9 @@ test("a busy registration cannot be submitted twice", async ({ page }) => {
     await pending;
     await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "Wait" }) });
   });
+  await stubLobby(page);
   await page.goto("/#/join/TEST2345");
+  await waitForJoinStep2(page);
   await fillName(page, "Alice");
   await page.getByRole("button", { name: "Join game", exact: true }).click();
   await expect(page.getByRole("button", { name: "Joining" })).toBeDisabled();
@@ -185,9 +198,10 @@ for (const link of [false, true]) {
     await page.setViewportSize({ width: 360, height: 800 });
     const puts = [];
     page.on("request", (req) => { if (req.method() === "PUT" && req.url().endsWith("/photo")) puts.push(req.url()); });
-    await page.goto(link ? `/#/join/${owner.game.invitationCode}` : "/#/player");
-    if (link) await expect(page.getByLabel("Lobby code", { exact: true })).toHaveValue(owner.game.invitationCode);
-    else await page.getByLabel("Lobby code", { exact: true }).fill(owner.game.invitationCode);
+    if (link) {
+      await page.goto(`/#/join/${owner.game.invitationCode}`);
+      await waitForJoinStep2(page, owner.game.name);
+    } else await openJoinStep2(page, owner.game.invitationCode, owner.game.name);
     await fillName(page, "Photo person");
     await page.getByTestId("join-photo-gallery").setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: await makeJpeg(page) });
     await expect(page.getByRole("img", { name: "Preview of your photo" })).toBeVisible();
@@ -226,8 +240,7 @@ test("a failed photo upload keeps the registration and the lobby offers a retry"
     route.request().method() === "PUT"
       ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Storage down" }) })
       : route.fallback());
-  await page.goto("/#/player");
-  await page.getByLabel("Lobby code", { exact: true }).fill(owner.game.invitationCode);
+  await openJoinStep2(page, owner.game.invitationCode);
   await fillName(page, "Retry person");
   await page.getByTestId("join-photo-gallery").setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: await makeJpeg(page) });
   await page.getByRole("button", { name: "Join game", exact: true }).click();
