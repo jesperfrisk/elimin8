@@ -6,6 +6,8 @@ import (
 
 func (c *GameController) registerPlayers(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/games/{id}/players/{player}/code", c.resetCode)
+	mux.HandleFunc("POST /api/games/{id}/players/{player}/reroll", c.rerollPlayer)
+	mux.HandleFunc("POST /api/games/{id}/reroll", c.rerollAll)
 }
 
 func (c *GameController) resetCode(w http.ResponseWriter, r *http.Request) {

@@ -67,6 +67,11 @@ func View(g *models.Game, a models.Access) models.GameView {
 		v.Me.Victim = huntVictim(g, v.Me.Victim)
 		v.Me.Team = teamViewFor(g, a.PlayerID)
 		v.Me.Elimination = receiptFor(g, a.PlayerID)
+		for i := range g.Players {
+			if g.Players[i].ID == a.PlayerID {
+				v.Me.AssignmentChangedAt = g.Players[i].AssignmentChangedAt
+			}
+		}
 	}
 	return v
 }
