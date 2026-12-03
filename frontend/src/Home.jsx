@@ -1,6 +1,6 @@
 import React from "react";
 
-export function Home({ saved }) {
+export function Home() {
   return (
     <>
       <section className="hero">
@@ -20,6 +20,9 @@ export function Home({ saved }) {
           </a>
           <a className="button secondary" href="#/player">
             Join a game →
+          </a>
+          <a className="button secondary" href="#/return">
+            Return to a game →
           </a>
         </div>
       </section>
@@ -46,14 +49,23 @@ export function Home({ saved }) {
           </p>
         </article>
       </div>
-      <SavedGames saved={saved} />
     </>
   );
 }
 
-export function SavedGames({ saved, role }) {
+// The games this device or tab can open again. With `empty`, an empty list still
+// shows the section and says so (the return page); without it the section is hidden
+// (the organizer page).
+export function SavedGames({ saved, role, empty }) {
   const games = saved.filter((a) => !role || a.role === role);
-  if (!games.length) return null;
+  if (!games.length) {
+    return empty ? (
+      <section className="saved">
+        <h2>Return to a game</h2>
+        <p className="muted">{empty}</p>
+      </section>
+    ) : null;
+  }
   return (
     <section className="saved">
       <h2>Return to a game</h2>
@@ -71,8 +83,7 @@ export function SavedGames({ saved, role }) {
             <span>
               <strong>{a.game.name}</strong>
               <small>
-                {a.role === "organizer" ? "Organizer" : "Player"} ·{" "}
-                {a.game.invitationCode}
+                {a.role === "organizer" ? `Organizer · ${a.game.invitationCode}` : "Player"}
                 {a.remembered ? " · remembered on this device" : ""}
               </small>
             </span>

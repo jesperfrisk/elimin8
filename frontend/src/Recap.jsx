@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { request } from "./api";
 import { formatOffset, recapWinners, rankStandings } from "./recapData";
 import { ResultTeams } from "./ResultTeams";
+import { PlayerAvatar } from "./PlayerAvatar";
 import "./recap.css";
 
 // Post-game recap. Everything comes from the server's recap payload
@@ -49,8 +50,8 @@ function Hero({ recap }) {
         <ul className="recap-winners">
           {winners.map((w) => (
             <li key={w.id}>
-              {/* Avatar slot: initials stand in until the shared avatar component lands. */}
-              <span className="recap-avatar" aria-hidden="true">{(w.name || "?").slice(0, 2).toUpperCase()}</span>
+              {/* The recap carries no photo URLs, so winners show initials on their avatar hue. */}
+              <PlayerAvatar id={w.id} name={w.name} className="recap-avatar" />
               <strong>{w.name}</strong>
             </li>
           ))}

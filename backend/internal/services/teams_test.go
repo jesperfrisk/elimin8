@@ -163,8 +163,24 @@ func TestTeamPrivacy(t *testing.T) {
 			if view.Mode != "" || view.Teams != nil {
 				t.Fatalf("%s: player view leaks setup", label)
 			}
-			if view.Me == nil || view.Me.Team == nil || len(view.Me.Team.Members) != 2 {
+			if view.Me == nil {
+				t.Fatalf("%s: player %s has no me view", label, p.Name)
+			}
+			// The saved setup is a draft: no team data at all until the game starts (#149).
+			if label == "lobby" {
+				raw, _ := json.Marshal(view)
+				if view.Me.Team != nil || strings.Contains(string(raw), `"team"`) || strings.Contains(string(raw), "Crimson") || strings.Contains(string(raw), "Azure") {
+					t.Fatalf("lobby: player %s sees team data: %s", p.Name, raw)
+				}
+				continue
+			}
+			if view.Me.Team == nil || len(view.Me.Team.Members) != 2 {
 				t.Fatalf("%s: player %s should see own team: %+v", label, p.Name, view.Me)
+			}
+			for _, m := range view.Me.Team.Members {
+				if m.PhotoURL == "" || m.Status != "active" {
+					t.Fatalf("%s: teammate %s photoUrl = %q status = %q", label, m.Name, m.PhotoURL, m.Status)
+				}
 			}
 			own := view.Me.Team.Name
 			other := map[string]string{"Crimson": "Azure", "Azure": "Crimson"}[own]
@@ -246,10 +262,10 @@ func TestStartedTeamViewListsOnlyIncludedTeammates(t *testing.T) {
 		return g
 	}
 
-	// Lobby behaviour is preserved: setup lists everyone assigned to the team,
-	// and the organizer sees the full configuration.
-	if got := memberNames(services.View(load(), access(0))); len(got) != 3 {
-		t.Fatalf("lobby team members = %v, want all 3 assigned", got)
+	// In the lobby the saved teams are a draft: players get no team, while the
+	// organizer sees the full configuration (#149).
+	if v := services.View(load(), access(0)); v.Me.Team != nil {
+		t.Fatalf("lobby exposed the team to a player: %+v", v.Me.Team)
 	}
 
 	repo.PhotographJoined(owner.GameID)
@@ -318,6 +334,23 @@ func TestStartedTeamViewListsOnlyIncludedTeammates(t *testing.T) {
 	if got := memberNames(services.View(g, access(4))); len(got) != 2 {
 		t.Fatalf("withdrawn teammate dropped from the list: %v", got)
 	}
+	// Each member carries the board status: Alice withdrew, Eve is eliminated.
+	statuses := map[string]string{}
+	for _, m := range services.View(g, access(4)).Me.Team.Members {
+		statuses[m.Name] = m.Status
+	}
+	if statuses["Alice"] != "withdrawn" || statuses["Eve"] != "eliminated" || len(statuses) != 2 {
+		t.Fatalf("member statuses = %v, want Alice withdrawn, Eve eliminated", statuses)
+	}
+	g.Players[0].WithdrawnAt = nil
+	g.Players[4].EliminatedAt = nil
+	for _, m := range services.View(g, access(4)).Me.Team.Members {
+		if m.Status != "active" {
+			t.Fatalf("member %s status = %q, want active", m.Name, m.Status)
+		}
+	}
+	g.Players[4].EliminatedAt = &now
+	g.Players[0].WithdrawnAt = &now
 	g.Status, g.EndedAt = "ended", &now
 	if got := memberNames(services.View(g, access(4))); len(got) != 2 || strings.Contains(strings.Join(got, ","), "Cara") {
 		t.Fatalf("ended game team members = %v", got)

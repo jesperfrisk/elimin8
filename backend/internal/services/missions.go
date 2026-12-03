@@ -15,6 +15,12 @@ var ErrNoMissions = errors.New("enable at least one mission before starting a ga
 // Each shuffled round consumes every enabled entry once before another round
 // begins. Assignment and lifecycle changes are committed in one game write.
 func assignMissions(g *models.Game) error {
+	return dealMissions(g, func(p *models.Player) bool { return p.JoinedAt != nil })
+}
+
+// dealMissions clears every mission and then deals the enabled pool in
+// shuffled rounds to the players include selects.
+func dealMissions(g *models.Game, include func(*models.Player) bool) error {
 	texts := make([]string, 0, len(g.Missions))
 	for _, mission := range g.Missions {
 		if mission.Enabled {
@@ -25,7 +31,7 @@ func assignMissions(g *models.Game) error {
 	for i := range g.Players {
 		p := &g.Players[i]
 		p.Mission = ""
-		if p.JoinedAt == nil {
+		if !include(p) {
 			continue
 		}
 		if len(texts) == 0 {

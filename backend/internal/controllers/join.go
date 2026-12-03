@@ -8,8 +8,41 @@ import (
 	"github.com/jesperfrisk/elimin8/backend/internal/services"
 )
 
+// lobbyLookupsPerMinute is each client address's budget for the unauthenticated
+// lobby-code lookup, shared across codes so scanning many codes is bounded too.
+// 60 is enough for roughly 30 players on one venue Wi-Fi (two lookups each) in
+// the same minute, while a code of about 40 bits stays out of reach; the
+// per-endpoint aggregate cap in allowN bounds many addresses together.
+const lobbyLookupsPerMinute = 60
+
 func (c *GameController) registerJoin(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/join", c.join)
+	mux.HandleFunc("GET /api/join/{code}", c.lookupLobby)
+}
+
+// lookupLobby tells the join page whether a lobby code is valid and open, and
+// the game's name, nothing else: no id, players or counts. Unknown code is 404,
+// a started game 409 game_started and a finished one 409 game_ended.
+func (c *GameController) lookupLobby(w http.ResponseWriter, r *http.Request) {
+	if !c.allowN(r, "/api/join/lookup", lobbyLookupsPerMinute) {
+		w.Header().Set("Retry-After", "60")
+		gameJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many attempts. Wait a minute and try again."})
+		return
+	}
+	lobby, err := c.service.LookupLobby(r.Context(), r.PathValue("code"))
+	switch {
+	case err == nil:
+		w.Header().Set("Cache-Control", "no-store")
+		gameJSON(w, http.StatusOK, lobby)
+	case errors.Is(err, services.ErrLobbyEnded):
+		gameJSON(w, http.StatusConflict, map[string]string{"error": "This game has ended.", "code": "game_ended"})
+	case errors.Is(err, services.ErrLobbyClosed):
+		gameJSON(w, http.StatusConflict, map[string]string{"error": "This game has already started.", "code": "game_started"})
+	case errors.Is(err, services.ErrNotFound):
+		gameJSON(w, http.StatusNotFound, map[string]string{"error": "We could not find that lobby. Check the code."})
+	default:
+		gameError(w, err)
+	}
 }
 
 // joinFailure maps self-join errors to the published contract: 409 with a

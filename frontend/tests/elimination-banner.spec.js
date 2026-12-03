@@ -76,6 +76,11 @@ test("the banner appears live, stays in view on every section at 360px, and neve
       await expect(banner(page)).toBeInViewport({ ratio: 1 });
       const toggle = page.getByRole("button", { name: /^Menu/ });
       await expect(toggle).toBeVisible();
+      // The banner pins to the top over scrolled content by design, so where the
+      // page happens to be scrolled (Playwright's click on the menu entry moves
+      // it) decides whether it overlaps the button. Centre the button so the
+      // banner (taller since #147) is above it, then check.
+      await toggle.evaluate(el => el.scrollIntoView({ block: "center" }));
       await expect(toggle).toBeInViewport({ ratio: 1 });
       const a = await banner(page).boundingBox();
       const b = await toggle.boundingBox();
@@ -226,5 +231,38 @@ test("a browser without vibration, or one that refuses it, still shows the banne
     } finally {
       await context.close();
     }
+  }
+});
+
+test("the banner shows the mission reported by the killer, to the victim only, and the receipt matches (#147)", async ({ browser, request }) => {
+  const game = await startGame(request);
+  const reported = (await game.view(game.killer)).me.mission;
+  expect(reported).toBeTruthy();
+  const victimPage = await openPlayer(browser, game, game.victim);
+  try {
+    await game.report();
+    const region = banner(victimPage.page);
+    await expect(region).toBeVisible();
+    await expect(region).toContainText(`${game.killer.game.me.name} says they got you with the mission:`);
+    await expect(region.locator(".elimination-banner-mission")).toHaveText(reported);
+    expect(await victimPage.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    // The API carries the mission only for the victim (and killer/organizer), never for a bystander or the public board.
+    expect((await game.view(game.victim)).eliminations[0].mission).toBe(reported);
+    expect((await game.view(game.killer)).eliminations[0].mission).toBe(reported);
+    const owner = await (await request.get(game.base, { headers: game.headers })).json();
+    expect(owner.eliminations[0].mission).toBe(reported);
+    expect((await game.view(game.observer)).eliminations).toBeUndefined();
+    const board = await request.get(`/api/board/${game.owner.game.id}`);
+    expect(JSON.stringify(await board.json())).not.toContain(reported);
+
+    await region.getByRole("button", { name: "Accept elimination" }).click();
+    await expect(victimPage.page.getByRole("heading", { name: "You have been eliminated." })).toBeVisible();
+    expect((await game.view(game.victim)).me.elimination.mission).toBe(reported);
+    await expect(victimPage.page.getByLabel("Elimination notice")).toContainText(reported);
+    // Answered claims no longer carry the mission.
+    expect((await game.view(game.victim)).eliminations[0].mission).toBeUndefined();
+  } finally {
+    await victimPage.context.close();
   }
 });

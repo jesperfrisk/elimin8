@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api";
 import { gameActionError } from "./gameActionError";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { RosterPhotoControls } from "./PhotoUpload";
 import "./StartGameModal.css";
 
 // Reason a team-mode start would be refused for these draft teams, or "".
@@ -27,7 +26,6 @@ const copyTeams = teams => (teams || []).map(t => ({ ...t, playerIds: [...(t.pla
 export function StartGameModal({ game, access, refresh, onClose }) {
   const players = game.players || [];
   const joined = players.filter(p => p.joinedAt);
-  const missingPhotos = joined.filter(p => !p.photoUrl);
   const [kind, setKind] = useState(null); // null | "individual" | "team"
   const [phase, setPhase] = useState("setup"); // team flow: "setup" | "edit"
   const [how, setHow] = useState(""); // "random" | "manual"
@@ -95,7 +93,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
 
   const blocker = kind === "team" ? (phase === "edit" ? draftTeamBlocker(joined, draft) : "Set up the teams first.") : "";
   const tooFew = joined.length < 2;
-  const canStart = !!kind && !working && !tooFew && !missingPhotos.length && !blocker;
+  const canStart = !!kind && !working && !tooFew && !blocker;
 
   async function start() {
     const ok = await act(async () => {
@@ -177,7 +175,8 @@ export function StartGameModal({ game, access, refresh, onClose }) {
             <h3>Players</h3>
             <ul className="modal-players">
               {joined.map(p => (
-                <li key={p.id}>
+                <li key={p.id} className="modal-player">
+                  <PlayerAvatar id={p.id} name={p.name} photoUrl={p.photoUrl} token={access.token} />
                   <label>
                     {p.name}
                     <select value={teamOf(p.id)}
@@ -196,23 +195,6 @@ export function StartGameModal({ game, access, refresh, onClose }) {
           <p className="muted" role="status" data-testid="team-blocker">{blocker}</p>
         )}
 
-        {missingPhotos.length > 0 && (
-          <section className="modal-photos" aria-label="Players without a photo" data-testid="missing-photos">
-            <h3>Photos needed</h3>
-            <p className="muted">Every joined player needs a photo before the game can start. Ask them to add one, or add it here.</p>
-            <ul>
-              {missingPhotos.map(p => (
-                <li key={p.id}>
-                  <div className="roster-player">
-                    <PlayerAvatar id={p.id} name={p.name} photoUrl={p.photoUrl} token={access.token} />
-                    <strong>{p.name}</strong>
-                  </div>
-                  <RosterPhotoControls game={game} access={access} player={p} action={act} busy={working} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {game.invitedCount > game.joinedCount && (
           <p className="muted">{game.invitedCount - game.joinedCount} player(s) from an older lobby have not joined and will be excluded.</p>
         )}

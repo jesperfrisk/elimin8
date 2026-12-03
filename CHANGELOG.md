@@ -7,6 +7,62 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Changed
 
+- Invitation code hidden from players (#150, part of #142, decision 9): the game invitation
+  code is **UI only** hidden. Players no longer see it in the lobby, in an active game, as an
+  eliminated or withdrawn player, or after the game ends; the "Game invitation code" stat
+  and copy button on the game page are organizer-only, and the organizer still sees the
+  code, the QR and the copy buttons. The return page and home no longer print the code on
+  player entries (organizer entries keep it), the sign-in-again form no longer shows it
+  (it is still sent in the request), and the recovery-code **Copy** (modal and the inline
+  `registration_incomplete` fallback) now copies only the private player code, no longer
+  `Lobby: <code>`. Explicit product-owner decision: the **API keeps returning
+  `invitationCode` to players** (private-code login and saved games need it), an
+  exception to the rule that a role must not receive data it may not see.
+
+### Added
+
+- Recovery code as a lobby modal (#145, part of #142, decision 4): **Join game** now goes
+  straight into the lobby in one tap (there is no "Continue to game" step after
+  registering). The one-time recovery code opens in a modal over the lobby ("Save your
+  recovery code", **Copy**, **I've saved it**) that the backdrop and Esc do not dismiss.
+  The plaintext code is kept in this tab's `sessionStorage` under `elimin8.recovery.<gameId>`
+  (never `localStorage`), so a reload before acknowledging shows the modal again and
+  **I've saved it** deletes it for good. A failed optional photo upload is noted in the
+  modal and can be retried from the lobby's photo panel. The inline
+  "I saved it; recover my player" fallback stays on the join page for
+  `registration_incomplete` only, as there is no lobby to land in. The remembered-game
+  "Continue to game" resume button is unchanged.
+- Return page (#144, part of #142, decision 3): `#/return` is the one place for coming
+  back to a game. It has the private-code form (game invitation code and private player
+  code, which admits the same player to `#/player/<id>`) and the **Return to a game**
+  list of games this device remembers and this tab can open, with an empty state. The
+  home page swaps its inline saved-games list for a **Return to a game →** button, and
+  the join pages' "Already playing?" link (added in #143) now has somewhere to go. The
+  organizer page keeps its own list. This closes the gap where a new browser with no
+  remembered game had no screen for the private-code form.
+- Two-step join (#143, part of #142, decisions 1 and 2): `#/player` is only the lobby
+  code and **Continue**, which checks the code first so a wrong one is rejected there;
+  `#/join/<CODE>` (also the QR target) shows "Joining <game>" with first name, surname,
+  the optional photo and **Join game**. A bad or stale code explains itself with a way
+  back, a started or ended game points returning players to `#/return`, and a browser
+  that already joined the lobby sees "You're already in as <name>" with Continue or
+  Register a different player. The private-code panel and the saved-games list leave
+  the join pages for a small "Already playing?" link to `#/return` (built in #144; the
+  link may 404 until it lands). New unauthenticated `GET /api/join/{code}` returns only
+  `{name, joinable}` for an open lobby, `404`/`400` for an unknown or invalid code and
+  `409` `game_started`/`game_ended` otherwise, never the game id or players, with its
+  own budget of 60 lookups a minute per client address (and `429` with `Retry-After`).
+  The remembered-games metadata now also keeps the player's own display name so the
+  page can say who this device is.
+- Organizer reroll (#151, part of #142, decision 10): a safety valve while a game is active. **Reroll** on a living player's roster row gives that player a new target and mission: they keep their hunter, their current victim is moved to a random team-safe place elsewhere in the circle, so exactly three players' targets change (the player, the victim's new hunter, and the victim), and the other two keep their missions. **Reroll all** re-deals the whole living circle (team-safe, falling back like elimination repair when no safe circle exists) and every mission. Both ask for confirmation that states what changes. New `POST /api/games/{id}/players/{player}/reroll` and `POST /api/games/{id}/reroll` (organizer only, one revision-checked write); they answer 409 with a clear message when no different valid placement exists (too few players, or in a team game the player's next target would be a teammate), outside an active game, or "Wait until <name> has answered" while an affected hunter has a pending claim. Affected players get `me.assignmentChangedAt` on their own view only and see a dismissible "The organizer gave you a new target or mission" notice on Hunt with one vibration (dismissal is remembered per reroll); it never says why or who else changed. Go tests cover the invariants (one cycle, exactly three changes, hunter unchanged, team-safe, fallback, refusals, no marker leak); Playwright `reroll.spec.js` added (not run).
+
+### Changed
+
+- Single-player reroll now works in 2-team games (#159, follow-up to #151, #142 decision 10): the circle alternates there, so the player's next-next target was always a teammate and the reroll was always refused. When moving the player's victim B elsewhere is impossible, B is swapped with a random living teammate D of B instead (D is never the player's hunter): the player keeps their hunter and gets D, and exactly four players get a new target (the player, D, D's old hunter and B) while the circle stays one team-safe cycle. The move (three changes) is still tried first. The same pending-claim rule applies to all four, naming who must answer; a 409 is returned only when neither path works (for example a 4-player 2-team game, where the only teammate of B is the player's own hunter). The roster confirm text now says "a few other players get new targets" because three or four players can be affected. Individual games and fallback targeting are unchanged.
+- The player's **Team** panel shows teammates as the live board's tiles (#149, part of #142, decision 8): photo or initials, full name and live status (Active, Eliminated or Withdrew), with eliminated and withdrawn teammates dimmed as on the board, and the player themself included and marked "You" (default, unconfirmed). It updates over the existing live game updates without a reload. The board's tile moved into a shared `BoardTile.jsx` used by `Board.jsx` and `Teams.jsx`. `me.team.members` is now a `TeamMemberView` `{id, name, status, photoUrl}` (`status` is `active | eliminated | withdrawn`; `VictimView` is unchanged); photos and statuses of started-game players are already public on the board, so nothing new is exposed. Go tests cover the status values; Playwright `team-panel.spec.js` added and passing against an isolated Docker stack.
+- The death-confirmation banner shows how the victim supposedly died (#147, part of #142, decision 6): "**<Killer>** says they got you with the mission:" followed by the quoted mission text (wraps at 360px), then Accept / Decline. The killer's current mission is snapshotted onto the claim when `POST /api/games/{id}/eliminations` reports it (`Elimination.Mission`), so it stays the reported one even if the killer inherits another before the victim answers; accepting keeps that snapshot, so the receipt (`me.elimination.mission`) matches the banner. `GET /api/games/{id}` now returns eliminations as an explicit `EliminationView` with a `mission` field set only on a **pending** claim and only for the victim, the killer and the organizer; other players, the board, recap, killboard and public views never carry it, and the model's `json:"-"` tag is unchanged. Pending claims stored before this change have no snapshot and fall back to the killer's current mission at view time (and at accept time).
+- Photos are fully optional (#146, part of #142; reverses #126's photo gate and #124's lobby nag): the server no longer refuses to start a game while a joined player lacks a photo (the 409 `missingPhotos` response is gone), the Start game modal no longer lists missing photos or disables **Start** for them, and the lobby no longer shows "Add a photo so your hunter can find you". Players can still add, change or remove a photo, and organizers can still manage photos from the roster. Every surface that shows a player renders the shared `PlayerAvatar`, so a player without a photo shows initials on their colour: the team panel and the Start game modal's team editor now show avatars, and the recap winners use `PlayerAvatar` too (initials such as "JF" instead of the first two letters). Teammates in the player's own `me.team.members` gain `photoUrl` once the game has started (photos of started-game players are already public on the board). New Go test for starting without photos; Playwright specs updated (not run).
+- The in-game menu's **Board** tab now shows exactly the TV live board (#148, part of #142): photo or initials tiles, display numbers, status, timer, elimination moments, sound, fullscreen and the post-game recap, fed by the public `GET /api/board/{id}` and MQTT `boards/<id>/updates`. `Board.jsx` takes an `embedded` prop that only changes sizing (a bounded-height card inside the app chrome, fullscreen shows just the board, the browser tab title is left alone); it scrolls at phone width like the TV page.
 - Hamburger menu for the active game (#127, part of #118): a player in an active game gets a **Menu** button (accessible dropdown: `aria-expanded`/`aria-controls`, focus trap, arrow keys, Escape closes and returns focus, outside click closes) with four sections, one visible at a time: **Hunt** (default: victim, mission, report/confirm eliminations, timer), **Team** (team games only: your team), **Board** (Kill Board) and **Me** (your photo, withdraw). The chosen section survives a refresh (kept per game in `sessionStorage`; the URL hash is the router). An incoming "were you eliminated?" request switches to Hunt. Lobby, finished-game and organizer screens are unchanged. Frontend only; Playwright player specs open the right section first (`tests/helpers/gameMenu.js`).
 - Start game modal and photo gate (#126, part of #118): the lobby's inline Individual/Teams toggle and team editor are replaced by a **Start game** modal for the organizer (usable at phone width). Step 1 picks **Individual** (summary, then **Start**) or **Teams** (number of teams, then **Randomize** with **Reshuffle**, or **Assign manually** with add/rename/delete team and per-player team selects; editable after a shuffle). Players never choose or create teams; they still see their own team once the game starts. Start is disabled while any joined player has no photo and the modal lists them with add/replace-photo controls. Closing the modal starts nothing and keeps whatever was already saved (the chosen mode and randomized teams). `POST /api/games/{id}/start` now returns 409 `{error, missingPhotos: [{id, name}]}` when any joined player has no photo (invited players who never joined are ignored), after the existing roster/mission/team checks. The seed tool uploads a generated placeholder photo for each seeded player so seeded lobbies stay start-eligible.
 - Player hunt view (#125, part of #118): during an active game a hunting player sees "The game is on" (game name and countdown), a hero card with the victim's large photo (initials placeholder when none), full name and, in team games, the victim's team name, then the mission and the elimination report. The participant count, invitation code, started date and TV board link are no longer shown to players while the game is active (the organizer view is unchanged). `GET /api/games/{id}` for a player adds `me.victim.photoUrl` and `me.victim.teamName` (team games only) for the caller's own victim only; no other response carries them. The card refreshes live on reassignment.
@@ -15,6 +71,8 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Fixed
 
+- Team membership no longer leaks in the lobby (#149, part of #142): `me.team` is returned only once the game has started (active or ended). Before, a player could see their team, including invitees who never joined, as soon as the organizer saved teams. The saved setup is a draft until Start, and the Team menu section and lobby team panel now appear only while `me.team` exists. Go tests cover lobby absence, exclusion of invitees who never joined and own-team-only.
+- The Playwright suite is green on `dev` again (#155, tests only, no product change): the board "fits without scrolling" check, the team-setup rename and the elimination-banner layout check no longer race the UI (they wait for the grid re-fit, the Reshuffle round trip and the page scroll respectively), and the manual team-assignment spec uses four players (two teams of two), because the server correctly refuses a 2-vs-1 split of three (no team-safe victim circle).
 - Playwright specs left stale by the playtest redesign are updated to the intended behaviour (#139, part of #118): the withdrawal spec expects participant entries with `firstName`/`lastName`, the self-join spec waits for the hunt heading "The game is on", and the team specs (`teams`, `team-victim-audit`) allow only `me.victim.teamName` (via `tests/helpers/teamPrivacy.js`, mirroring Go `TestTeamPrivacy`) while still failing on a team name anywhere else, and the board spec allows only this game's anonymous photo requests (`/api/games/{id}/photos/{photoId}`) alongside the public board paths. Tests only; not run against the Docker stack, so confirm with `make frontend-test`.
 - The "Were you eliminated?" confirmation is no longer easy to miss (#128, part of #118,
   a playtest bug): the inline prompt far down the page is replaced by a banner pinned to
@@ -40,6 +98,7 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Removed
 
+- The Kill Board (#148): `frontend/src/KillBoard.jsx`, `GET /api/games/{id}/killboard` and its service, model, controller and tests, replaced by the live board in the Board tab. The organizer's in-game view no longer has a separate Kill Board panel either; the organizer uses the TV board link.
 - Organizer player pre-add/bulk invitations and `POST /api/games/{id}/players` (#95). Shared lobby QR/link/code and player self-join are the registration path. Joined rosters, photo moderation, legacy stored-player code recovery and confirmed organizer recovery-code reset remain; only freshly reset codes are shown/copied. Historical unjoined-player regressions now use persisted controller fixtures outside production routes.
 
 ### Added

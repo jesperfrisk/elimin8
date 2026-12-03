@@ -2,6 +2,7 @@ import React from "react";
 import { Eliminations } from "./Eliminations";
 import { EliminationNotice } from "./EliminationNotice";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { RerollNotice } from "./RerollNotice";
 import { formatRemaining, useCountdown } from "./Timer";
 
 function HuntTimer({ game }) {
@@ -24,6 +25,7 @@ function HuntView({ game, access, action, busy }) {
         <p className="hunt-game-name">{game.name}</p>
         {game.endsAt && <HuntTimer game={game} />}
       </section>
+      <RerollNotice game={game} />
       <section className="private-mission victim-hero" aria-label="Your victim">
         <h3>Your victim</h3>
         <PlayerAvatar key={victim.id} id={victim.id} name={victim.name} photoUrl={victim.photoUrl} className="hero-avatar" />

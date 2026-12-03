@@ -361,6 +361,9 @@ code,
   margin-bottom: 2.5rem;
   background: #17231b;
 }
+.stats.stats-two {
+  grid-template-columns: 1fr 1fr;
+}
 .stats > div {
   padding: 1.4rem 1.6rem;
   min-width: 0;
@@ -699,6 +702,11 @@ footer span {
     border-left: 0;
     border-top: 1px solid var(--border);
   }
+  .stats.stats-two > div:last-child {
+    grid-column: auto;
+    border-left: 1px solid var(--border);
+    border-top: 0;
+  }
   .section-heading {
     flex-wrap: wrap;
   }
@@ -784,6 +792,20 @@ footer span {
 }
 .elimination-banner h2 { margin: 0 0 0.2rem; font-size: 1.2rem; color: #fff; }
 .elimination-banner p { margin: 0 0 0.65rem; color: #fff; font-size: 0.95rem; line-height: 1.35; }
+.elimination-banner p.elimination-banner-claim { margin-bottom: 0.35rem; }
+.elimination-banner-mission {
+  margin: 0 0 0.65rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #ffd2d7;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 0 8px 8px 0;
+  color: #fff;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.elimination-banner-mission::before { content: "\201C"; }
+.elimination-banner-mission::after { content: "\201D"; }
 .elimination-banner-error { padding: 0.4rem 0.6rem; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font-weight: 600; }
 .elimination-banner-actions { display: flex; gap: 0.75rem; }
 .elimination-banner-actions button {

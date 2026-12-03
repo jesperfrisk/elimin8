@@ -29,12 +29,6 @@ function RecoveryForm({ entry, onAdmitted, run, busy }) {
     >
       <p>
         Game <strong>{entry.name}</strong>
-        {entry.invitationCode && (
-          <>
-            {" "}
-            · invitation code <code>{entry.invitationCode}</code>
-          </>
-        )}
       </p>
       <label>
         Your private player code

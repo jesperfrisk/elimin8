@@ -6,6 +6,7 @@ import { PlayerView } from "./PlayerView";
 import { PanelSlot, lobbyPanels, inGamePanels, gameOverPanels, huntPanels, teamPanels, boardPanels, mePanels } from "./slots";
 import { GameMenu, GAME_SECTIONS, useGameSection } from "./GameMenu";
 import { ConfirmEliminationBanner } from "./ConfirmEliminationBanner";
+import { RecoveryCodeModal } from "./RecoveryCodeModal";
 
 export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRenew, onLost }) {
   const { game, connection, error, refresh } = useGame(access, { onRenew, onLost });
@@ -22,7 +23,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
   }
   const lobby = game.status === "lobby";
   const active = game.status === "active";
-  // Hunting players get a focused screen: no stats, invitation code or TV link.
+  // Hunting players get a focused screen: no stats or TV link. Players never see the
+  // invitation code on any screen (#150); only the organizer does.
   const hunting = !organizer && active && Boolean(game.me?.victim);
   const action = (work) =>
     run(async () => {
@@ -37,20 +39,22 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
   const panelProps = { game, access, action, busy };
   const overview = (
     <>
-      <div className="stats">
+      <div className={organizer ? "stats" : "stats stats-two"}>
         <div>
           <span>{lobby ? "Joined the lobby" : "Game participants"}</span>
           <strong>
             {lobby ? game.joinedCount : game.participantCount}
           </strong>
         </div>
-        <div>
-          <span>Game invitation code</span>
-          <div className="invitation">
-            <code>{game.invitationCode}</code>
-            <CopyButton text={game.invitationCode} />
+        {organizer && (
+          <div>
+            <span>Game invitation code</span>
+            <div className="invitation">
+              <code>{game.invitationCode}</code>
+              <CopyButton text={game.invitationCode} />
+            </div>
           </div>
-        </div>
+        )}
         <div>
           <span>
             {lobby ? "Ready when you are" : active ? "Started" : "Ended"}
@@ -82,6 +86,8 @@ export function GamePage({ access, run, busy, secret, hideSecret, onForget, onRe
     <>
       {/* A pending "were you eliminated?" claim is pinned to the top of every screen. */}
       <ConfirmEliminationBanner {...panelProps} />
+      {/* A just-joined player's one-time recovery code, until they confirm they saved it. */}
+      {!organizer && <RecoveryCodeModal gameId={access.game?.id || game.id} />}
       <div className="breadcrumbs">
         <a href={`#/${access.role}`}>
           ← {organizer ? "Organizer desk" : "Your games"}

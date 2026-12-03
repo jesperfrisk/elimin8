@@ -22,20 +22,20 @@ import { Recap } from "./Recap";
 // game.status === "lobby"
 import { Timer } from "./Timer";
 import { Teams } from "./Teams";
-import { KillBoard } from "./KillBoard";
+import { BoardPanel } from "./Board";
 import { PhotoUpload } from "./PhotoUpload";
 
 export const lobbyPanels = [Timer, Teams, PhotoUpload];
 
 // game.status === "active"
-export const inGamePanels = [Timer, Teams, Withdrawal, KillBoard, PhotoUpload];
+export const inGamePanels = [Timer, Teams, Withdrawal, PhotoUpload];
 
 // Active game, player view: the hamburger menu (GameMenu) shows one section at
 // a time. PlayerView (victim, mission, eliminations) is always part of Hunt;
 // every inGamePanels entry belongs to exactly one section below.
 export const huntPanels = [Timer];
 export const teamPanels = [Teams];
-export const boardPanels = [KillBoard];
+export const boardPanels = [BoardPanel];
 export const mePanels = [PhotoUpload, Withdrawal];
 
 // game.status === "ended"

@@ -67,16 +67,16 @@ See [backend setup](backend/README.md) and [frontend setup](frontend/README.md) 
 
 1. Open **Organize** and create a game with a name and optional description. Save the private organizer management code shown once after creation.
 2. Share the lobby QR, join link or readable lobby code from **Invite players**. Everyone uses the same public invitation; organizers no longer pre-add players or generate private invitations.
-3. Players scan/open the link, or open **Play** and enter the lobby code, then enter a first name and surname (unique together in the game) and press **Join game**. Their private recovery code appears once: save it, then continue to the game. The organizer sees the joined roster update immediately.
+3. Players scan/open the link, or open **Play** and enter the lobby code, then enter a first name and surname (unique together in the game) and press **Join game**. They land straight in the lobby, where their private recovery code appears once in a modal: save it, then tap **I've saved it**. The organizer sees the joined roster update immediately.
 4. Add missions to the lobby, one per line, or select built-in **Mission presets** (laugh, high-five, Cheers, selfie) and press **Add selected presets**. Presets are optional and can be mixed with custom entries. Paste as many custom missions as you need; each entry starts enabled. Disable missions to leave them out without deleting them, and re-enable them whenever you like before starting. The mission list belongs only to this game and remains hidden from players. Repeated lines create separate entries.
 5. Before starting, choose individual or team mode. In team mode, assign teams manually or randomize them; every joined player needs a team, at least two teams must have joined players, and a team-safe circle must be possible. Players can see their own configured team in the lobby. Optionally set a timer from 1 minute to 7 days; it can be cleared in the lobby and begins at start.
 6. Start the game when ready. Only players who joined before the start are included, and mission/team/timer configuration locks. Closing a browser does not undo a join. Included players can return using their recovery codes; new registration closes at start, and unjoined players stored in older lobbies cannot join after the start or appear in the started game's teammate lists (fixed in [#51](https://github.com/jesperfrisk/elimin8/issues/51)).
 7. During an active game, confirm an elimination report for your assigned target directly. Their screen receives a live MQTT confirmation request naming you. They can accept or decline; assignments change only on acceptance. Pending requests survive reconnects. Only the two involved players and the organizer can see a report.
 8. Acceptance marks the victim eliminated and transfers their target and mission to the killer. Only your currently assigned target can be reported or eliminated; accepting the report preserves the target circle. Eliminated players can still return to the game but cannot report kills. Declined reports leave assignments unchanged, and the killer can submit a new report. One outgoing report per killer and one incoming report per victim can be pending at a time. Reports involving a newly eliminated player or a changed target are cancelled.
-9. An active player can select **Withdraw from game**, then **Confirm withdrawal**. Requesting alone does not withdraw them. Confirming transfers their victim and mission to their hunter without awarding a kill. The authenticated **Kill Board** groups participant names by active, eliminated and withdrawn status, with a count for each group; the **Game timer** panel shows the countdown when enabled.
+9. An active player can select **Withdraw from game**, then **Confirm withdrawal**. Requesting alone does not withdraw them. Confirming transfers their victim and mission to their hunter without awarding a kill. The menu's **Board** tab shows the live board (every player with status); the **Game timer** panel shows the countdown when enabled.
 10. The game ends as soon as there is a survival winner: the last active player, or, in team games, the last team with active players and never early because a team holds a majority: while several teams are alive play continues, and when no team-safe circle exists any more hunters may share a victim (fallback targeting). Eliminations and withdrawals both trigger the check. A lone survivor in team mode wins for their team. If the timer expires first, the highest individual/team confirmed-kill score wins; shared top scores tie. **Final results** shows winners and standings only after the end. The organizer can also end a lobby or active game, cancelling pending reports; a manual ending has no final-result standings. Ended games remain available to their organizer and previously admitted players.
 
-Starting requires at least two joined players and one enabled mission. Each participant receives a private, randomly assigned mission and victim. Victims form one shuffled circle: everyone has one victim and one hunter, and nobody targets themselves or a teammate. Every enabled mission entry is used once before any entry is reused; each new round is shuffled again. Disabled entries and unjoined players from older stored lobbies are excluded. Assignments persist when players reconnect. The shared `participants` list in authenticated game views includes IDs, names, status (active, eliminated, or withdrawn), and optional elimination timestamps; other players' assignments stay private. The dedicated Kill Board response is narrower: IDs, names and status only, without timestamps. Privacy checks must cover both responses, not just the Kill Board.
+Starting requires at least two joined players and one enabled mission. Each participant receives a private, randomly assigned mission and victim. Victims form one shuffled circle: everyone has one victim and one hunter, and nobody targets themselves or a teammate. Every enabled mission entry is used once before any entry is reused; each new round is shuffled again. Disabled entries and unjoined players from older stored lobbies are excluded. Assignments persist when players reconnect. The shared `participants` list in authenticated game views includes IDs, names, status (active, eliminated, or withdrawn), and optional elimination timestamps; other players' assignments stay private. The public board response is narrower: IDs, numbers, names, status and photo URLs only, without timestamps. Privacy checks must cover both responses.
 
 Confirmed kills stay server-side during play, including for organizers. After survival or timer expiry, the server stores final winners and confirmed-kill standings once; game views themselves never include kill totals. After any ending, `GET /api/games/{id}/recap` returns a recap for the organizer and participants: a summary (duration, players, eliminations, withdrawals, declined reports, end reason, tie), leaderboard, elimination timeline and awards. It names who was eliminated or withdrew and when, never who eliminated them. The recap API is implemented; its frontend remains [#42](https://github.com/jesperfrisk/elimin8/issues/42).
 
@@ -148,7 +148,7 @@ Both the killer and victim must confirm an elimination in the app.
 4. Once both have confirmed, the victim is marked as eliminated.
 5. The killer inherits the victim's target and mission.
 6. Assignments are updated automatically.
-7. The public Kill Board updates without revealing the killer's identity.
+7. The live board updates without revealing the killer's identity.
 
 The organizer can view elimination reports. Organizer dispute resolution is planned.
 
@@ -184,17 +184,17 @@ Players can voluntarily withdraw from an active game.
 3. The player confirms their withdrawal.
 4. The player is marked as withdrawn.
 5. Their hunter inherits their victim and mission.
-6. The Kill Board updates.
+6. The live board updates.
 
 Withdrawals do not count as kills.
 
-### 8. Kill Board
+### 8. Live Board
 
-Every active game includes an authenticated **Kill Board** for its organizer and
-players. It displays participant status without private relationships. The
-separate public board API and no-login page are available (#36 / #39).
+Every active game has a **live board** (the TV page at `#/board/<gameId>`, also
+shown in the player menu's Board tab, #148). It displays participant status
+without private relationships. The former authenticated Kill Board was removed.
 
-The Kill Board and separate timer panel display:
+The live board and separate timer panel display:
 
 - Player names
 - Player status (Active, Eliminated, or Withdrawn)
@@ -211,7 +211,7 @@ Example:
 | Diana   | Withdrawn  |
 | Eve     | Active     |
 
-**The Kill Board must never display:**
+**The live board must never display:**
 
 - Kill counts
 - Team names or team memberships
@@ -221,7 +221,7 @@ Example:
 - Assignment history
 - Individual elimination statistics
 
-The purpose of the Kill Board is to show who remains in the game without exposing relationships between players.
+The purpose of the live board is to show who remains in the game without exposing relationships between players.
 
 ### 9. Win the Game
 
@@ -326,7 +326,7 @@ grant in-game kill totals; any proposed permission expansion needs a separate
 decision. Post-game scores are available to organizers and players through the
 authenticated result/recap APIs, never through the live board payload.
 
-All participants and the organizer can read the authenticated Kill Board.
+Anyone holding the game id can read the public live board.
 Its timestamp-free projection does not replace privacy checks on the broader
 game view, whose shared participant entries also include elimination timestamps.
 
@@ -371,7 +371,7 @@ game view, whose shared participant entries also include elimination timestamps.
 - Maintain private elimination history
 - Track confirmed kills internally
 
-### Public Kill Board
+### Live Board
 
 - Display active players
 - Display eliminated players

@@ -43,7 +43,6 @@ func (c *GameController) Register(mux *http.ServeMux) {
 	c.registerWithdrawals(mux)
 	c.registerJoin(mux)
 	c.registerTimer(mux)
-	c.registerKillBoard(mux)
 	c.registerResults(mux)
 	c.registerBoard(mux)
 	c.registerRecap(mux)
@@ -59,11 +58,6 @@ func gameJSON(w http.ResponseWriter, status int, v any) {
 func gameError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	message := "Something went wrong. Please try again."
-	var missing *services.ErrMissingPhotos
-	if errors.As(err, &missing) {
-		gameJSON(w, 409, map[string]any{"error": missing.Error(), "missingPhotos": missing.Players})
-		return
-	}
 	switch {
 	case errors.Is(err, services.ErrInvalid):
 		status = 400
@@ -92,7 +86,7 @@ func gameError(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrConflict):
 		status = 409
 		message = "The game changed while you were working. Refresh the game and try again."
-	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady):
+	case errors.Is(err, services.ErrElimination), errors.Is(err, services.ErrPendingElimination), errors.Is(err, services.ErrWithdrawal), errors.Is(err, services.ErrResultNotReady), errors.Is(err, services.ErrRerollUnavailable), errors.Is(err, services.ErrRerollImpossible):
 		status = 409
 		message = err.Error()
 	case errors.Is(err, services.ErrTeamSetup), errors.Is(err, services.ErrNoValidAssignment):

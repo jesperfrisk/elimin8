@@ -44,7 +44,7 @@ test("assigned target only, mutual confirmation via MQTT, decline, transfer, rec
     await reports.getByRole("button", { name: "Confirm elimination report" }).click();
     // The victim and observer pages perform no user actions or reloads here:
     // only the MQTT invalidation can deliver the pending state to their screens.
-    await expect(prompt).toContainText(`${killer.game.me.name} says they got you.`);
+    await expect(prompt).toContainText(`${killer.game.me.name} says they got you with the mission:`);
     await expect(observerPage.getByRole("region", { name: "Elimination confirmation" })).toHaveCount(0);
     expect((await getGame(observer)).eliminations).toBeUndefined();
     let state = await getGame(victim);

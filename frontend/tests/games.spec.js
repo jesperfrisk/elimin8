@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { selfJoin, fillName } from "./helpers/selfJoin.js";
+import { selfJoin, fillName, readRecoveryCode, acknowledgeRecovery } from "./helpers/selfJoin.js";
 import { startIndividualViaModal } from "./helpers/startModal.js";
 import mqtt from "mqtt";
 
@@ -10,9 +10,12 @@ test("mobile navigation and entry forms fit the viewport", async ({ page }, test
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("mobile-home.png"), fullPage: true });
   await page.getByRole("link", { name: "Join a game" }).click();
+  // Step 1 is only the lobby code and Continue: names, the private-code form and saved games live elsewhere.
   await expect(page.getByLabel("Lobby code", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("First name")).toBeVisible();
-  await expect(page.getByLabel("Your private player code")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+  await expect(page.getByLabel("First name")).toHaveCount(0);
+  await expect(page.getByLabel("Your private player code")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Return to a game/ }).first()).toHaveAttribute("href", "#/return");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Organize", exact: true }).click();
   await expect(page.getByLabel("Game name", { exact: true })).toBeVisible();
@@ -52,11 +55,12 @@ test("manual player self-join, organizer roster, and live start/end", async ({
   try {
     await player.goto(`${baseURL}/#/player`);
     await player.getByLabel("Lobby code", { exact: true }).fill(invitation);
+    await player.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(player.getByRole("heading", { name: /^Joining / })).toBeVisible();
     await fillName(player, "Alice");
     await player.getByRole("button", { name: "Join game", exact: true }).click();
-    await expect(player.getByRole("heading", { name: "Save your recovery code" })).toBeVisible();
-    expect(await player.locator(".join-recovery-code").textContent()).toHaveLength(8);
-    await player.getByRole("button", { name: "Continue to game", exact: true }).click();
+    expect(await readRecoveryCode(player)).toHaveLength(8);
+    await acknowledgeRecovery(player);
     await expect(
       player.getByRole("heading", {
         name: "Your place in the lobby is confirmed.",

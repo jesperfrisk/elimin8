@@ -78,8 +78,8 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 			// ever appended, so their position is stable and never reused.
 			number = i + 1
 		}
-		status := killBoardStatus(p)
-		if status == models.KillBoardActive {
+		status := boardStatus(p)
+		if status == models.BoardActive {
 			v.ActiveCount++
 		}
 		v.Players = append(v.Players, models.BoardPlayer{ID: p.ID, Number: number, Name: p.Name, Status: status, PhotoURL: PhotoURL(g.ID, p.PhotoID)})
@@ -101,4 +101,15 @@ func BoardDigest(g *models.Game) string {
 	data, _ := json.Marshal(v)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
+}
+
+func boardStatus(p models.Player) string {
+	switch {
+	case p.WithdrawnAt != nil:
+		return models.BoardWithdrawn
+	case p.EliminatedAt != nil:
+		return models.BoardEliminated
+	default:
+		return models.BoardActive
+	}
 }
