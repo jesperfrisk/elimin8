@@ -428,6 +428,9 @@ code,
 }
 .table-scroll {
   overflow-x: auto;
+  /* Contain the absolutely positioned sr-only header label, which otherwise
+     widens the whole page when the in-game roster is wider than the screen. */
+  position: relative;
 }
 table {
   width: 100%;

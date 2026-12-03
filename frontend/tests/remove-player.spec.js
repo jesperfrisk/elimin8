@@ -87,15 +87,21 @@ test("organizer removes a lobby player: their open tab shows the removed state a
   }
 });
 
-test("there is no Remove button once the game has started", async ({ page, request }) => {
+test("Remove stays on the roster during the game (#167) and is gone once the game has ended", async ({ page, request }) => {
   const owner = await createLobby(request);
   await selfJoin(request, owner.game.invitationCode, "Cleo One");
   await selfJoin(request, owner.game.invitationCode, "Dan Two");
-  expect((await request.post(`/api/games/${owner.game.id}/missions`, { headers: auth(owner.token), data: { texts: ["Say the word"] } })).status()).toBe(201);
+  expect((await request.post(`${base(owner)}/missions`, { headers: auth(owner.token), data: { texts: ["Say the word"] } })).status()).toBe(201);
   await openOrganizer(page, owner);
   await expect(page.getByRole("button", { name: "Remove Cleo One" })).toBeVisible();
-  expect((await request.post(`/api/games/${owner.game.id}/start`, { headers: auth(owner.token) })).status()).toBe(200);
+  expect((await request.post(`${base(owner)}/start`, { headers: auth(owner.token) })).status()).toBe(200);
   await page.reload();
   await expect(page.getByRole("button", { name: "End game" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove Cleo One" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Eliminate Cleo One" })).toBeVisible();
+  expect((await request.post(`${base(owner)}/end`, { headers: auth(owner.token) })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^(Remove|Eliminate) / })).toHaveCount(0);
 });
+
+const base = (owner) => `/api/games/${owner.game.id}`;
