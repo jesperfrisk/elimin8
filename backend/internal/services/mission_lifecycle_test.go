@@ -25,6 +25,7 @@ func TestMissionAssignmentPrivacyAndPersistence(t *testing.T) {
 			t.Fatalf("lobby admission leaked a mission or failed: %v", err)
 		}
 	}
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +118,7 @@ func TestStartRetriesAssignmentWithLatestMissionConfiguration(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		repo.PhotographJoined(owner.GameID)
 		err := s.Transition(ctx, owner, "start")
 		g, _ := repo.Get(ctx, owner.GameID)
 		if disableAll {

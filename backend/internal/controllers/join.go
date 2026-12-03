@@ -44,7 +44,8 @@ func (c *GameController) join(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		InvitationCode string `json:"invitationCode"`
-		Name           string `json:"name"`
+		FirstName      string `json:"firstName"`
+		LastName       string `json:"lastName"`
 	}
 	if !decodeGame(w, r, &in) {
 		return
@@ -62,7 +63,7 @@ func (c *GameController) join(w http.ResponseWriter, r *http.Request) {
 		gameJSON(w, http.StatusOK, admission)
 		return
 	}
-	result, err := c.service.Join(r.Context(), in.InvitationCode, in.Name)
+	result, err := c.service.Join(r.Context(), in.InvitationCode, in.FirstName, in.LastName)
 	if err != nil {
 		joinFailure(w, err)
 		return

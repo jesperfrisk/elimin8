@@ -3,8 +3,12 @@ package models
 import "time"
 
 type Player struct {
-	ID                string     `bson:"id"`
+	ID string `bson:"id"`
+	// Name is the derived "First Last" display name; FirstName/LastName are
+	// empty on documents stored before the split (see Names()).
 	Name              string     `bson:"name"`
+	FirstName         string     `bson:"firstName,omitempty"`
+	LastName          string     `bson:"lastName,omitempty"`
 	CodeHash          string     `bson:"codeHash"`
 	CredentialVersion int        `bson:"credentialVersion"`
 	JoinedAt          *time.Time `bson:"joinedAt,omitempty"`

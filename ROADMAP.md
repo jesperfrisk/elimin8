@@ -113,3 +113,17 @@ Developer experience:
 - [x] `make dev`: seed realistic individual/team lobbies with joined players and missions (#96 CLI; #97 explicit Docker seeding after healthy Compose startup, reusable credential manifest, configured ports/project and matching reset override; #105 stack/URLs)
 - [x] Backend build revision at `GET /api/version` to spot stale Docker images (#98; diagnostic only, rebuild is still manual via `make up`)
 - [x] `make reset`: restore everything to a clean state (#76: removes this Compose project's MongoDB and RustFS volumes without reseeding)
+
+Playtest fixes (#118):
+
+- [x] App icon: SVG favicon, apple-touch-icon and web manifest (#119). Other #118 items are tracked separately.
+- [x] Download and share the lobby QR code as a PNG (#120).
+- [x] Team games no longer end early on a majority: fallback targeting (shared victims, least-hunted opponent) until one team remains (#121).
+- [x] Players must give a first name and surname (#122): `POST /api/join` takes `firstName`/`lastName`; `name` stays the derived "First Last" and legacy stored names are split on read. The join form shows two fields; the one-screen join redesign is a separate ticket.
+- [x] One-screen join (#124): names, optional photo, recovery code and **Continue to game** on a single screen; lobby nag "Add a photo so your hunter can find you" for players without a photo.
+- [x] Teams and their members on the final results (#123): `GET /api/games/{id}/result` and the recap gain `teams` (winners first; per member photo, kills, survived / eliminated by / withdrew) for ended team games only; team cards on the results screen (player and organizer) and the TV recap.
+- [x] Player hunt view (#125): "The game is on" header with timer, hero victim card (photo or placeholder, name, team name in team games; `me.victim` gains `photoUrl`/`teamName`, own victim only), mission, then report an elimination; stats and the TV link are hidden from active players.
+- [x] Start game modal (#126): organizer chooses Individual or Teams (randomize with reshuffle, or assign manually) in one modal; the server refuses to start while a joined player lacks a photo (409 with `missingPhotos`). Removing a player from the modal is not possible yet (no remove-player endpoint).
+- [x] Sticky "Were you eliminated?" banner (#128): pinned to the top of every game screen with Accept and Decline in it, live over MQTT, on load, `aria-live`, vibration where supported; replaces the inline prompt.
+- [x] Hamburger menu for the active game (#127): Hunt (default), Team (team games only), Board and Me sections for players; lobby, finished and organizer screens unchanged.
+- [x] Stale Playwright specs fixed (#139): withdrawal, games, teams and team-victim-audit updated for the redesign (static check only; run `make frontend-test` to confirm).

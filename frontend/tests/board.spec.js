@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 import { fitGrid, initials, avatarHue, statusLabel, TILE_ASPECT } from "../src/boardLayout.js";
 
@@ -90,12 +91,13 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
     await expect(page.getByRole("listitem")).toHaveCount(0);
 
     // Starting the game shows tiles with no reload: only MQTT can deliver this.
+    await givePlayersPhotos(request, base, auth(owner));
     expect((await request.post(`${base}/start`, { headers: auth(owner) })).status()).toBe(200);
     const tiles = page.getByRole("list", { name: "Players" }).getByRole("listitem");
     await expect(tiles).toHaveCount(4);
     await expect(page.getByTestId("board-active")).toContainText("4");
     for (const name of ["Alice", "Bob", "Charlie", "Dana"]) {
-      await expect(page.getByRole("listitem", { name: new RegExp(`^${name}, Active$`) })).toBeVisible();
+      await expect(page.getByRole("listitem", { name: new RegExp(`^${name} Tester, Active$`) })).toBeVisible();
     }
 
     // An elimination updates the board live; a withdrawal looks and reads differently.
@@ -156,8 +158,11 @@ test("public board: lobby, live elimination and withdrawal, ended state, 404 and
     ]);
     const boardCalls = requests.filter(r => r.url.startsWith("/api/"));
     expect(boardCalls.length).toBeGreaterThan(0);
+    // Player photos render as <img> and hit the deliberately anonymous photo
+    // endpoint; allow only this game's photo paths (auth is still asserted).
+    const photoPath = new RegExp(`^/api/games/${id}/photos/[^/]+$`);
     for (const call of boardCalls) {
-      expect(publicPaths.has(call.url)).toBe(true);
+      expect(publicPaths.has(call.url) || photoPath.test(call.url)).toBe(true);
       expect(call.auth).toBe(false);
     }
     const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));

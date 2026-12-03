@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -82,13 +83,19 @@ func TestIndividualLastPlayerWinsAndWinnerIsHiddenUntilTheEnd(t *testing.T) {
 	}
 }
 
-func TestTeamMajorityWinsImmediatelyAfterAnElimination(t *testing.T) {
+func TestTeamWinsOnlyWhenOneTeamRemainsAfterAnElimination(t *testing.T) {
 	ctx := context.Background()
 	s, organizer, load, a := teamGame(t, []string{"A", "B", "A", "B"}) // ring is team-safe
-	// Player 0 (A) kills player 1 (B): A holds 2 of the 3 left, so no safe circle
-	// can exist and team A has won, even though a B player is still alive.
+	// Player 0 (A) kills player 1 (B): A holds 2 of the 3 left and no safe
+	// circle exists, but B is still alive, so the game goes on and both A
+	// players hunt player 3 (#121 regression).
 	confirmKill(t, s, a[0], a[1], "1")
 	g := load()
+	if g.Status != "active" || g.Players[0].VictimID != "3" || g.Players[2].VictimID != "3" {
+		t.Fatalf("game should continue with both A players hunting 3: %+v", g)
+	}
+	confirmKill(t, s, a[0], a[3], "3")
+	g = load()
 	if g.Status != "ended" || g.EndedAt == nil || g.EndReason != "survival" || g.WinnerKind != "team" || g.WinnerID != "A" {
 		t.Fatalf("team A should win: %+v", g)
 	}
@@ -119,7 +126,11 @@ func TestTeamMajorityWinsImmediatelyAfterAnElimination(t *testing.T) {
 
 func TestTeamWinnerFromAWithdrawal(t *testing.T) {
 	s, _, load, a := teamGame(t, []string{"A", "B", "A", "B"})
-	withdraw(t, s, a[1]) // B player leaves: A holds 2 of 3
+	withdraw(t, s, a[1]) // B player leaves: A holds 2 of 3, game continues
+	if g := load(); g.Status != "active" {
+		t.Fatalf("one B player is left, game must continue: %+v", g)
+	}
+	withdraw(t, s, a[3]) // last B player leaves
 	g := load()
 	if g.Status != "ended" || g.WinnerKind != "team" || g.WinnerID != "A" || g.EndReason != "survival" {
 		t.Fatalf("withdrawal should end the game for team A: %+v", g)
@@ -234,8 +245,8 @@ func TestTeamLastPlayerWinnerIsNotLeakedBeforeTheEnd(t *testing.T) {
 func TestConcurrentFinalEventsEndTheGameOnce(t *testing.T) {
 	ctx := context.Background()
 	for round := 0; round < 25; round++ {
-		// Players 1 and 3 (both team B) withdraw at once. Whichever lands first
-		// leaves A with 2 of 3 and ends the game; the other is rejected.
+		// Players 1 and 3 (both team B) withdraw at once. Both succeed; the last
+		// one ends the game for team A exactly once.
 		s, _, load, a := teamGame(t, []string{"A", "B", "A", "B"})
 		tokens := map[int]string{}
 		for _, i := range []int{1, 3} {
@@ -259,8 +270,8 @@ func TestConcurrentFinalEventsEndTheGameOnce(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		if (errs[1] == nil) == (errs[3] == nil) {
-			t.Fatalf("round %d: exactly one withdrawal should win the race: %v / %v", round, errs[1], errs[3])
+		if errs[1] != nil || errs[3] != nil {
+			t.Fatalf("round %d: both withdrawals should succeed: %v / %v", round, errs[1], errs[3])
 		}
 		for _, err := range errs {
 			if err != nil && !errors.Is(err, services.ErrWithdrawal) {
@@ -274,8 +285,24 @@ func TestConcurrentFinalEventsEndTheGameOnce(t *testing.T) {
 				withdrawn++
 			}
 		}
-		if g.Status != "ended" || g.WinnerKind != "team" || g.WinnerID != "A" || withdrawn != 1 || g.EndedAt == nil {
+		if g.Status != "ended" || g.WinnerKind != "team" || g.WinnerID != "A" || withdrawn != 2 || g.EndedAt == nil {
 			t.Fatalf("round %d: %s", round, fmt.Sprintf("status=%s winner=%s/%s withdrawn=%d", g.Status, g.WinnerKind, g.WinnerID, withdrawn))
+		}
+	}
+}
+
+func TestTeamFallbackKeepsPlayerViewPrivate(t *testing.T) {
+	s, _, load, a := teamGame(t, []string{"A", "B", "A", "B"})
+	confirmKill(t, s, a[0], a[1], "1")
+	g := load()
+	for _, i := range []int{0, 2} {
+		view := services.View(g, a[i])
+		if view.Me == nil || view.Me.Victim == nil || view.Me.Victim.ID != "3" {
+			t.Fatalf("player %d should hunt 3: %+v", i, view.Me)
+		}
+		raw := rawView(t, g, a[i])
+		if s := fmt.Sprint(raw); strings.Contains(s, "hunter") {
+			t.Fatalf("view leaks hunter data: %s", s)
 		}
 	}
 }

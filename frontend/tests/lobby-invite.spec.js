@@ -1,5 +1,7 @@
+import { fillName } from "./helpers/selfJoin.js";
 import { test, expect } from "@playwright/test";
 import jsQR from "jsqr";
+import { readFile } from "node:fs/promises";
 
 async function createLobby(request) {
   const response = await request.post("/api/games", {
@@ -77,7 +79,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
       const player = await playerContext.newPage();
       await player.goto(link.href);
       await expect(player.getByLabel("Lobby code", { exact: true })).toHaveValue(owner.game.invitationCode);
-      await player.getByLabel("Display name", { exact: true }).fill(`QR player ${viewport.width}`);
+      await fillName(player, `QR player ${viewport.width}`);
       await player.getByRole("button", { name: "Join game", exact: true }).click();
       await expect(player.getByRole("heading", { name: "Save your recovery code", exact: true })).toBeVisible();
       await player.getByRole("button", { name: "Continue to game", exact: true }).click();
@@ -110,6 +112,40 @@ test("clipboard denial leaves a readable invitation and manual-copy guidance", a
     await expect(invitation.getByRole("status").filter({ hasText: "Select the text to copy it manually." })).toBeVisible();
     await expect(invitation.getByRole("link")).toBeVisible();
     await expect(invitation.locator("code")).toHaveText(owner.game.invitationCode);
+  } finally {
+    await request.post(`/api/games/${owner.game.id}/end`, { headers: { Authorization: `Bearer ${owner.token}` } });
+  }
+});
+
+test("organizer downloads the lobby QR as a decodable PNG", async ({ page, request, baseURL }) => {
+  const owner = await createLobby(request);
+  try {
+    await openOrganizer(page, owner);
+    const invitation = page.getByRole("region", { name: "Invite players" });
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      invitation.getByRole("button", { name: "Download QR", exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`elimin8-${owner.game.invitationCode}.png`);
+    const base64 = (await readFile(await download.path())).toString("base64");
+    const decoded = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      return { width: image.width, height: image.height, pixels: Array.from(context.getImageData(0, 0, image.width, image.height).data) };
+    }, base64);
+    expect(decoded.width).toBe(1024);
+    const link = new URL(baseURL);
+    link.hash = `/join/${owner.game.invitationCode}`;
+    expect(jsQR(new Uint8ClampedArray(decoded.pixels), decoded.width, decoded.height)?.data).toBe(link.href);
+    // Share is only offered where the browser can share files.
+    const canShare = await page.evaluate(() => typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([], "a.png", { type: "image/png" })] }));
+    await expect(invitation.getByRole("button", { name: "Share QR", exact: true })).toHaveCount(canShare ? 1 : 0);
   } finally {
     await request.post(`/api/games/${owner.game.id}/end`, { headers: { Authorization: `Bearer ${owner.token}` } });
   }

@@ -46,7 +46,7 @@ func flat(teams [][]string) []string {
 }
 
 func TestTeamsManualRandomAndStartValidation(t *testing.T) {
-	s, _, game, owner, players := setup(t)
+	s, repo, game, owner, players := setup(t)
 	ctx := context.Background()
 	more, err := s.AddPlayers(ctx, owner, []string{"Cara", "Dan"})
 	if err != nil {
@@ -117,6 +117,7 @@ func TestTeamsManualRandomAndStartValidation(t *testing.T) {
 	if _, err := s.RandomizeTeams(ctx, owner, 5); !errors.Is(err, services.ErrInvalid) {
 		t.Fatalf("expected invalid team count, got %v", err)
 	}
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatalf("start with valid teams: %v", err)
 	}
@@ -131,7 +132,7 @@ func TestTeamsManualRandomAndStartValidation(t *testing.T) {
 }
 
 func TestTeamPrivacy(t *testing.T) {
-	s, _, game, owner, players := setup(t)
+	s, repo, game, owner, players := setup(t)
 	ctx := context.Background()
 	more, _ := s.AddPlayers(ctx, owner, []string{"Cara", "Dan"})
 	players = append(players, more...)
@@ -167,7 +168,15 @@ func TestTeamPrivacy(t *testing.T) {
 			}
 			own := view.Me.Team.Name
 			other := map[string]string{"Crimson": "Azure", "Azure": "Crimson"}[own]
-			raw, _ := json.Marshal(view)
+			// The hunter's own victim card may name the victim's team (#125); nothing else may.
+			stripped := view
+			if view.Me.Victim != nil {
+				me, victim := *view.Me, *view.Me.Victim
+				victim.TeamName = ""
+				me.Victim = &victim
+				stripped.Me = &me
+			}
+			raw, _ := json.Marshal(stripped)
 			if strings.Contains(string(raw), other) {
 				t.Fatalf("%s: player %s sees other team %s: %s", label, p.Name, other, raw)
 			}
@@ -180,6 +189,7 @@ func TestTeamPrivacy(t *testing.T) {
 		}
 	}
 	check("lobby")
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +252,7 @@ func TestStartedTeamViewListsOnlyIncludedTeammates(t *testing.T) {
 		t.Fatalf("lobby team members = %v, want all 3 assigned", got)
 	}
 
+	repo.PhotographJoined(owner.GameID)
 	if err = s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatalf("a valid four-player game should start: %v", err)
 	}
@@ -314,12 +325,13 @@ func TestStartedTeamViewListsOnlyIncludedTeammates(t *testing.T) {
 }
 
 func TestIndividualModeUnchanged(t *testing.T) {
-	s, _, game, owner, players := setup(t)
+	s, repo, game, owner, players := setup(t)
 	ctx := context.Background()
 	joinPlayers(t, s, game, players)
 	if _, err := s.AddMissions(ctx, owner, []string{"Hide a spoon"}); err != nil {
 		t.Fatal(err)
 	}
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatalf("individual start should not need teams: %v", err)
 	}

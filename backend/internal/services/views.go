@@ -32,7 +32,8 @@ func View(g *models.Game, a models.Access) models.GameView {
 	identities := make(map[string]models.VictimView, len(g.Players))
 	for _, p := range g.Players {
 		if p.Included {
-			identities[p.ID] = models.VictimView{ID: p.ID, Name: p.Name}
+			first, last := p.Names()
+			identities[p.ID] = models.VictimView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last}
 		}
 	}
 	for _, p := range g.Players {
@@ -42,11 +43,12 @@ func View(g *models.Game, a models.Access) models.GameView {
 		if p.Included {
 			v.ParticipantCount++
 		}
-		pv := models.PlayerView{ID: p.ID, Name: p.Name, JoinedAt: p.JoinedAt, Included: p.Included, EliminatedAt: p.EliminatedAt}
+		first, last := p.Names()
+		pv := models.PlayerView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, JoinedAt: p.JoinedAt, Included: p.Included, EliminatedAt: p.EliminatedAt}
 		pv.PhotoURL = PhotoURL(g.ID, p.PhotoID)
 		if g.Status != "lobby" && p.Included {
 			pv.Status = PlayerStatus(p)
-			v.Participants = append(v.Participants, models.ParticipantView{ID: p.ID, Name: p.Name, Status: pv.Status, EliminatedAt: p.EliminatedAt})
+			v.Participants = append(v.Participants, models.ParticipantView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, Status: pv.Status, EliminatedAt: p.EliminatedAt})
 		}
 		if g.Status != "lobby" && stillPlaying(&p) {
 			pv.Mission = p.Mission
@@ -62,6 +64,7 @@ func View(g *models.Game, a models.Access) models.GameView {
 		}
 	}
 	if v.Me != nil {
+		v.Me.Victim = huntVictim(g, v.Me.Victim)
 		v.Me.Team = teamViewFor(g, a.PlayerID)
 		v.Me.Elimination = receiptFor(g, a.PlayerID)
 	}
@@ -88,4 +91,28 @@ func receiptFor(g *models.Game, victimID string) *models.EliminationReceipt {
 		return r
 	}
 	return nil
+}
+
+// huntVictim enriches the caller's own victim with the photo and (team games)
+// the team name. It runs only for the requesting player's "me" view, so no
+// other player's victim ever carries a photo or team.
+func huntVictim(g *models.Game, victim *models.VictimView) *models.VictimView {
+	if victim == nil {
+		return nil
+	}
+	out := *victim
+	for _, p := range g.Players {
+		if p.ID != victim.ID {
+			continue
+		}
+		out.PhotoURL = PhotoURL(g.ID, p.PhotoID)
+		if g.Mode == models.ModeTeam {
+			for _, t := range g.Teams {
+				if t.ID != "" && t.ID == p.TeamID {
+					out.TeamName = t.Name
+				}
+			}
+		}
+	}
+	return &out
 }

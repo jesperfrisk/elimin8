@@ -766,3 +766,81 @@ footer span {
 .eliminations { margin-top: 1.5rem; }
 .confirmation-request { border: 2px solid var(--accent, #b8ef54); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; }
 .elimination-history { margin-top: 1.5rem; overflow-wrap: anywhere; }
+
+/* "Were you eliminated?" banner (#128): pinned to the top of every game screen.
+   Dark red with white text (about 6:1) so it is unmissable and readable; both
+   buttons have the same weight so a thumb is unlikely to hit the wrong one. It stays
+   in the page flow at rest, so it never covers the menu button, and it sits above the
+   open menu list (z-index 20) only while it is pinned over scrolled content. */
+.elimination-banner-live { position: sticky; top: 0; z-index: 30; }
+.elimination-banner {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid #ffd2d7;
+  border-radius: 12px;
+  background: #b3202f;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.elimination-banner h2 { margin: 0 0 0.2rem; font-size: 1.2rem; color: #fff; }
+.elimination-banner p { margin: 0 0 0.65rem; color: #fff; font-size: 0.95rem; line-height: 1.35; }
+.elimination-banner-error { padding: 0.4rem 0.6rem; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font-weight: 600; }
+.elimination-banner-actions { display: flex; gap: 0.75rem; }
+.elimination-banner-actions button {
+  flex: 1;
+  min-height: 48px;
+  border-color: #fff;
+  background: #fff;
+  color: #6d0b19;
+  font-size: 1.05rem;
+}
+.elimination-banner-actions button:hover { background: #ffe3e6; }
+.elimination-banner-actions button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .elimination-banner { animation: elimination-banner-in 0.25s ease-out both; }
+}
+@keyframes elimination-banner-in {
+  from { transform: translateY(-12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Player hunt view (#125): victim hero card, mission, timer. */
+.hunt-header {
+  text-align: center;
+}
+.hunt-header h2 {
+  margin: 0;
+}
+.hunt-game-name {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+.hunt-timer {
+  margin: 0.75rem 0 0;
+}
+.victim-hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+.victim-hero h3 {
+  margin: 0;
+}
+.victim-hero .hero-avatar {
+  --avatar-size: min(14rem, 62vw);
+}
+.victim-name {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.victim-team {
+  margin: 0;
+  color: var(--muted);
+}
+@media (max-width: 520px) {
+  .victim-hero {
+    padding: 1rem;
+  }
+}

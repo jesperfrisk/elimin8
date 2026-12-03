@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
 
 test("assigned target only, mutual confirmation via MQTT, decline, transfer, reconnect, and final survivor", async ({ browser, request }, testInfo) => {
@@ -9,6 +10,7 @@ test("assigned target only, mutual confirmation via MQTT, decline, transfer, rec
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const killer = players[0];
@@ -42,7 +44,7 @@ test("assigned target only, mutual confirmation via MQTT, decline, transfer, rec
     await reports.getByRole("button", { name: "Confirm elimination report" }).click();
     // The victim and observer pages perform no user actions or reloads here:
     // only the MQTT invalidation can deliver the pending state to their screens.
-    await expect(prompt).toContainText(`${killer.game.me.name} says they have killed you. Is this correct?`);
+    await expect(prompt).toContainText(`${killer.game.me.name} says they got you.`);
     await expect(observerPage.getByRole("region", { name: "Elimination confirmation" })).toHaveCount(0);
     expect((await getGame(observer)).eliminations).toBeUndefined();
     let state = await getGame(victim);
@@ -88,7 +90,7 @@ test("assigned target only, mutual confirmation via MQTT, decline, transfer, rec
     await expect(notice).toContainText(before.me.mission);
     await expect(killerPage.getByRole("region", { name: "Elimination notice" })).toHaveCount(0);
     await expect(observerPage.getByRole("region", { name: "Elimination notice" })).toHaveCount(0);
-    expect((await getGame(victim)).me.elimination.killer).toEqual({ id: killer.game.me.id, name: killer.game.me.name });
+    expect((await getGame(victim)).me.elimination.killer).toMatchObject({ id: killer.game.me.id, name: killer.game.me.name });
     expect((await getGame(killer)).me.elimination).toBeUndefined();
     expect((await getGame(observer)).me.elimination).toBeUndefined();
     expect(JSON.stringify(await getGame(observer))).not.toContain(before.me.mission);

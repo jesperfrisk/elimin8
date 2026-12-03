@@ -31,6 +31,7 @@ func TestStartRejectsZeroOrOneJoinedPlayerWithoutChangingGame(t *testing.T) {
 		}
 	}
 	joinPlayers(t, s, admission, players[1:])
+	repo.PhotographJoined(owner.GameID)
 	if err := s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -58,6 +59,7 @@ func TestVictimPrivacyPersistenceAndCodeReset(t *testing.T) {
 			t.Fatal("victim revealed in lobby")
 		}
 	}
+	repo.PhotographJoined(owner.GameID)
 	if err = s.Transition(ctx, owner, "start"); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +72,7 @@ func TestVictimPrivacyPersistenceAndCodeReset(t *testing.T) {
 			t.Fatal(err)
 		}
 		me := login.Game.Me
-		if me.Victim == nil || me.Victim.ID == p.ID || *me.Victim != *view.Players[i].Victim {
+		if me.Victim == nil || me.Victim.ID == p.ID || me.Victim.ID != view.Players[i].Victim.ID || me.Victim.Name != view.Players[i].Victim.Name {
 			t.Fatal("private victim missing, changed, or self-targeted")
 		}
 		if login.Game.Players != nil || login.Game.Missions != nil {
@@ -79,7 +81,7 @@ func TestVictimPrivacyPersistenceAndCodeReset(t *testing.T) {
 		data, _ := json.Marshal(me.Victim)
 		var fields map[string]any
 		_ = json.Unmarshal(data, &fields)
-		if len(fields) != 2 || fields["id"] == nil || fields["name"] == nil {
+		if len(fields) != 5 || fields["photoUrl"] == nil || fields["id"] == nil || fields["name"] == nil {
 			t.Fatalf("victim exposes more than identity: %s", data)
 		}
 	}
@@ -91,14 +93,14 @@ func TestVictimPrivacyPersistenceAndCodeReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	login, err := s.Login(ctx, admission.Game.InvitationCode, issued.Code, "player")
-	if err != nil || *login.Game.Me.Victim != *view.Players[0].Victim {
+	if err != nil || login.Game.Me.Victim.ID != view.Players[0].Victim.ID {
 		t.Fatalf("code reset changed victim: %v", err)
 	}
 	if err = s.Transition(ctx, owner, "end"); err != nil {
 		t.Fatal(err)
 	}
 	a, ended, _ := s.Authorize(ctx, login.Token)
-	if *services.View(ended, a).Me.Victim != *view.Players[0].Victim {
+	if services.View(ended, a).Me.Victim.ID != view.Players[0].Victim.ID {
 		t.Fatal("ending lost victim")
 	}
 }

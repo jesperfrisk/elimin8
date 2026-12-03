@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { openGameSection } from "./helpers/gameMenu.js";
 
 test("kill board lists names and status only and moves a name on elimination", async ({ browser, request }) => {
   const owner = await (await request.post("/api/games", { data: { name: `Kill board ${Date.now()}` } })).json();
@@ -9,6 +11,7 @@ test("kill board lists names and status only and moves a name on elimination", a
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();
@@ -22,7 +25,7 @@ test("kill board lists names and status only and moves a name on elimination", a
   // API: exact keys, everyone active, sorted by name; organizer and players may read it.
   for (const viewer of [owner, observer]) {
     const { entries } = await board(viewer);
-    expect(entries.map(e => e.name)).toEqual(["Alice", "Bob", "Charlie", "Dana"]);
+    expect(entries.map(e => e.name)).toEqual(["Alice Tester", "Bob Tester", "Charlie Tester", "Dana Tester"]);
     for (const e of entries) {
       expect(Object.keys(e).sort()).toEqual(["id", "name", "status"]);
       expect(e.status).toBe("active");
@@ -38,6 +41,7 @@ test("kill board lists names and status only and moves a name on elimination", a
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(`/#/player/${owner.game.id}`);
     await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
+    await openGameSection(page, "Board");
     const panel = page.getByRole("region", { name: "Kill Board", exact: true });
     await expect(panel.getByTestId("killboard-active")).toContainText(victimName);
     await expect(panel.getByTestId("killboard-eliminated")).not.toContainText(victimName);
@@ -49,7 +53,7 @@ test("kill board lists names and status only and moves a name on elimination", a
     await expect(panel.getByTestId("killboard-eliminated")).toContainText(victimName);
     await expect(panel.getByTestId("killboard-active")).not.toContainText(victimName);
     const { entries } = await board(observer);
-    expect(entries.map(e => e.name)).toEqual(["Alice", "Bob", "Charlie", "Dana"]);
+    expect(entries.map(e => e.name)).toEqual(["Alice Tester", "Bob Tester", "Charlie Tester", "Dana Tester"]);
     expect(entries.find(e => e.id === victim.game.me.id).status).toBe("eliminated");
     expect(errors).toEqual([]);
   } finally {
@@ -67,6 +71,7 @@ test("kill board moves a withdrawn player to Withdrawn live", async ({ browser, 
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie", "Dana"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five", "Hum a tune"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const board = async a => (await request.get(`${base}/killboard`, { headers: auth(a) })).json();
@@ -82,6 +87,7 @@ test("kill board moves a withdrawn player to Withdrawn live", async ({ browser, 
     const page = await context.newPage();
     await page.goto(`/#/player/${owner.game.id}`);
     await expect(page.getByText("Live updates connected", { exact: true })).toBeVisible();
+    await openGameSection(page, "Board");
     const panel = page.getByRole("region", { name: "Kill Board", exact: true });
     await expect(panel.getByTestId("killboard-active")).toContainText(leaving.game.me.name);
 

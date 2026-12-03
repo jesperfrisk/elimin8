@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { givePlayersPhotos } from "./helpers/photos.js";
 import { selfJoinPlayers } from "./helpers/selfJoin.js";
+import { openGameSection } from "./helpers/gameMenu.js";
 
 test("two-step withdrawal transfers the victim and mission, records no kill, and a last survivor wins", async ({ browser, request }) => {
   const owner = await (await request.post("/api/games", { data: { name: `Withdrawals ${Date.now()}` } })).json();
@@ -9,6 +11,7 @@ test("two-step withdrawal transfers the victim and mission, records no kill, and
   const roster = { players: await selfJoinPlayers(request, owner.game.invitationCode, ["Alice", "Bob", "Charlie"]) };
   await request.post(`${base}/missions`, { headers, data: { texts: ["Shake hands", "Say pineapple", "Give a high-five"] } });
   const players = roster.players.map(player => player.admission);
+  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   const getGame = async a => (await request.get(base, { headers: auth(a) })).json();
   const byId = id => players.find(p => p.game.me.id === id);
@@ -41,6 +44,7 @@ test("two-step withdrawal transfers the victim and mission, records no kill, and
 
     const leavingPage = await open(leaving);
     const hunterPage = await open(hunter);
+    await openGameSection(leavingPage, "Me");
     const panel = leavingPage.getByRole("region", { name: "Withdrawal", exact: true });
     const confirmation = leavingPage.getByRole("region", { name: "Withdrawal confirmation", exact: true });
     await expect(hunterPage.getByRole("region", { name: "Your victim", exact: true })).toContainText(leaving.game.me.name);
@@ -64,6 +68,7 @@ test("two-step withdrawal transfers the victim and mission, records no kill, and
 
     // Step two withdraws. The hunter's page updates over MQTT with no action.
     await confirmation.getByRole("button", { name: "Confirm withdrawal" }).click();
+    await openGameSection(leavingPage, "Hunt");
     await expect(leavingPage.getByRole("heading", { name: "You have withdrawn." })).toBeVisible();
     await expect(hunterPage.getByRole("region", { name: "Your victim", exact: true })).toContainText(third.game.me.name);
     await expect(hunterPage.getByRole("region", { name: "Your mission", exact: true })).toContainText(leavingBefore.me.mission);
@@ -83,7 +88,7 @@ test("two-step withdrawal transfers the victim and mission, records no kill, and
     const observerView = await getGame(third);
     const statuses = Object.fromEntries(observerView.participants.map(p => [p.id, p.status]));
     expect(statuses).toEqual({ [leaving.game.me.id]: "withdrawn", [hunter.game.me.id]: "active", [third.game.me.id]: "active" });
-    for (const p of observerView.participants) expect(Object.keys(p).sort()).toEqual(["id", "name", "status"]);
+    for (const p of observerView.participants) expect(Object.keys(p).sort()).toEqual(["firstName", "id", "lastName", "name", "status"]);
     expect(JSON.stringify(observerView)).not.toMatch(/withdrawnAt|withdrawals|confirmedKills/);
     expect((await getGame(owner)).players.find(p => p.id === leaving.game.me.id).status).toBe("withdrawn");
 

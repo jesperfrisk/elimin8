@@ -58,6 +58,8 @@ func RecapOf(g *models.Game) (*models.Recap, error) {
 		}
 	}
 
+	recap.Teams = resultTeams(g, recap.Winners)
+
 	survived := []models.RecapAward{}
 	for _, p := range g.Players {
 		if !p.Included {

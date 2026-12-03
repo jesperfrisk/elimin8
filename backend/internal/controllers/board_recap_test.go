@@ -98,7 +98,11 @@ func TestBoardRecapIsPublicExactShapeAndLeaksNothing(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &top); err != nil {
 			t.Fatal(err)
 		}
-		assertKeys(t, kind+" top", w.Body.Bytes(), "summary", "leaderboard", "timeline", "awards", "winners")
+		topKeys := []string{"summary", "leaderboard", "timeline", "awards", "winners"}
+		if kind == "team" { // ended team games also publish team cards (#123)
+			topKeys = append(topKeys, "teams")
+		}
+		assertKeys(t, kind+" top", w.Body.Bytes(), topKeys...)
 		assertKeys(t, kind+" summary", top["summary"], "durationSeconds", "players", "eliminations", "withdrawals", "declinedReports", "reason", "tie")
 		assertKeys(t, kind+" awards", top["awards"], "longestSurvivor", "firstElimination", "fastestElimination", "mostKills", "lastElimination")
 		var winners []json.RawMessage
@@ -124,10 +128,13 @@ func TestBoardRecapIsPublicExactShapeAndLeaksNothing(t *testing.T) {
 			assertKeys(t, kind+" timeline row", row, "playerId", "name", "event", "atSeconds")
 		}
 		body := strings.ToLower(w.Body.String())
-		for _, secret := range []string{"secret", "killerid", "invitecode", "killer", "victim", "mission", "target", "code", "teamid", "members"} {
+		for _, secret := range []string{"secret", "killerid", "invitecode", "killer", "victim", "mission", "target", "code", "teamid"} {
 			if strings.Contains(body, secret) {
 				t.Fatalf("%s: response leaks %q: %s", kind, secret, w.Body)
 			}
+		}
+		if kind != "team" && strings.Contains(body, "members") {
+			t.Fatalf("%s: unexpected team members: %s", kind, w.Body)
 		}
 		if kind != "team" {
 			for _, team := range []string{"red", "blue"} {

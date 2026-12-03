@@ -5,12 +5,13 @@ import { gameActionError } from "./gameActionError";
 import { CopyButton } from "./common";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { RosterPhotoControls } from "./PhotoUpload";
-import { teamStartBlocker } from "./Teams";
+import { StartGameModal } from "./StartGameModal";
 import { LobbyInvite } from "./LobbyInvite";
 
 export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const [issued, setIssued] = useState([]);
   const [transitionError, setTransitionError] = useState(null);
+  const [starting, setStarting] = useState(false);
   const transitionErrorRef = useRef(null);
   useEffect(() => {
     if (transitionError) {
@@ -21,11 +22,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   const players = game.players || [];
   const lobby = game.status === "lobby";
   function transition(name) {
-    const message =
-      name === "start"
-        ? `Start with ${game.joinedCount} joined player(s)?${game.invitedCount > game.joinedCount ? ` ${game.invitedCount - game.joinedCount} player(s) from an older lobby have not joined and will be excluded.` : ""}`
-        : "End this game? This cannot be undone.";
-    if (!window.confirm(message)) return;
+    if (!window.confirm("End this game? This cannot be undone.")) return;
     run(async () => {
       setTransitionError(null);
       try {
@@ -46,7 +43,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
   }
   return (
     <>
-      {lobby && <LobbyInvite invitationCode={game.invitationCode} />}
+      {lobby && <LobbyInvite invitationCode={game.invitationCode} gameName={game.name} />}
       <div className="section-heading">
         <div>
           <h2>Player roster</h2>
@@ -59,11 +56,10 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
         </div>
         <div className="actions">
           {lobby && (
-            <button disabled={busy || !!teamStartBlocker(game)} onClick={() => transition("start")}>
+            <button disabled={busy} onClick={() => setStarting(true)}>
               Start game →
             </button>
           )}
-          {lobby && teamStartBlocker(game) && <p className="muted" role="status">{teamStartBlocker(game)}</p>}
           {game.status !== "ended" && (
             <button
               className="danger secondary"
@@ -75,6 +71,9 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           )}
         </div>
       </div>
+      {lobby && starting && (
+        <StartGameModal game={game} access={access} refresh={refresh} onClose={() => setStarting(false)} />
+      )}
       {transitionError && (
         <div className="alert game-action-error" role="alert" tabIndex={-1} ref={transitionErrorRef}>
           <p>{transitionError.message}</p>

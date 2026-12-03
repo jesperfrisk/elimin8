@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { selfJoin } from "./helpers/selfJoin.js";
+import { selfJoin, fillName } from "./helpers/selfJoin.js";
+import { startIndividualViaModal } from "./helpers/startModal.js";
 import mqtt from "mqtt";
 
 test("mobile navigation and entry forms fit the viewport", async ({ page }, testInfo) => {
@@ -10,7 +11,7 @@ test("mobile navigation and entry forms fit the viewport", async ({ page }, test
   await page.screenshot({ path: testInfo.outputPath("mobile-home.png"), fullPage: true });
   await page.getByRole("link", { name: "Join a game" }).click();
   await expect(page.getByLabel("Lobby code", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Display name")).toBeVisible();
+  await expect(page.getByLabel("First name")).toBeVisible();
   await expect(page.getByLabel("Your private player code")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Organize", exact: true }).click();
@@ -51,7 +52,7 @@ test("manual player self-join, organizer roster, and live start/end", async ({
   try {
     await player.goto(`${baseURL}/#/player`);
     await player.getByLabel("Lobby code", { exact: true }).fill(invitation);
-    await player.getByLabel("Display name").fill("Alice");
+    await fillName(player, "Alice");
     await player.getByRole("button", { name: "Join game", exact: true }).click();
     await expect(player.getByRole("heading", { name: "Save your recovery code" })).toBeVisible();
     expect(await player.locator(".join-recovery-code").textContent()).toHaveLength(8);
@@ -69,19 +70,19 @@ test("manual player self-join, organizer roster, and live start/end", async ({
     ).toBeVisible();
     // Disconnect before the start: reconnect must recover state without polling.
     await playerContext.setOffline(true);
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Start game" }).click();
+    const access = await page.evaluate(() => JSON.parse(sessionStorage.getItem("elimin8.access.v1"))[0]);
+    await startIndividualViaModal(page, request, `/api/games/${access.game.id}`, { Authorization: `Bearer ${access.token}` });
     await expect(page.getByText("Game active", { exact: true })).toBeVisible();
     await playerContext.setOffline(false);
     await expect(
-      player.getByRole("heading", { name: "The game is on." }),
+      player.getByRole("heading", { name: "The game is on" }),
     ).toBeVisible({ timeout: 20000 });
-    const lateJoin = await request.post("/api/join", { data: { invitationCode: invitation, name: "Late player" } });
+    const lateJoin = await request.post("/api/join", { data: { invitationCode: invitation, firstName: "Late", lastName: "Player" } });
     expect(lateJoin.status()).toBe(409);
     expect((await lateJoin.json()).code).toBe("lobby_closed");
     await player.reload();
     await expect(
-      player.getByRole("heading", { name: "The game is on." }),
+      player.getByRole("heading", { name: "The game is on" }),
     ).toBeVisible();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "End game", exact: true }).click();

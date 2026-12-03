@@ -1,0 +1,11 @@
+.game-menu { position: relative; margin: 0 0 1rem; }
+.game-menu-toggle { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; text-align: left; }
+.game-menu-icon { display: inline-flex; flex-direction: column; gap: 4px; }
+.game-menu-icon i { display: block; width: 18px; height: 2px; background: currentColor; border-radius: 1px; }
+.game-menu-current { margin-left: auto; font-weight: 700; }
+.game-menu-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); color: inherit; border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); overflow: hidden; }
+.game-menu-list[hidden] { display: none; }
+.game-menu-list ul { list-style: none; margin: 0; padding: 0; }
+.game-menu-list button { display: block; width: 100%; min-height: 44px; padding: .6rem 1rem; text-align: left; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; }
+.game-menu-list button[aria-current="page"] { font-weight: 700; box-shadow: inset 4px 0 0 var(--accent); }
+.game-menu-list button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
