@@ -77,11 +77,6 @@ export function PhotoUpload({ game, access, action, busy }) {
   return (
     <section className="panel photo-panel" aria-label="Your photo">
       <h2>Your photo</h2>
-      {game.status === "lobby" && !me.photoUrl && !picked && (
-        <p className="photo-nag" role="note">
-          Add a photo so your hunter can find you
-        </p>
-      )}
       <p className="muted">
         Optional. Your photo is shown on the public game board, so anyone with the board link can see it. It is deleted
         24 hours after the game ends.
