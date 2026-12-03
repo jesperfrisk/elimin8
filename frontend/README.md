@@ -37,7 +37,7 @@ make frontend-build
 | File | Responsibility |
 | --- | --- |
 | `App.jsx` | App shell, hash routing, saved access, shared `run`/`busy` helpers |
-| `Home.jsx`, `OrganizerHome.jsx`, `PlayerHome.jsx`, `JoinPage.jsx`, `LoginForm.jsx`, `lobbyLookup.js` | Landing, organizer, join step 1 (code) and step 2 (name and photo) pages, code entry, and the lobby-code lookup |
+| `Home.jsx`, `OrganizerHome.jsx`, `PlayerHome.jsx`, `JoinPage.jsx`, `ReturnPage.jsx`, `LoginForm.jsx`, `lobbyLookup.js` | Landing, organizer, join step 1 (code) and step 2 (name and photo) pages, code entry, and the lobby-code lookup |
 | `GamePage.jsx` | Game frame shared by both roles (heading, stats, management code) and the panel slot |
 | `OrganizerView.jsx` | Organizer roster, start/end, add players, private codes, lobby missions |
 | `PlayerView.jsx` | Player status card, victim/mission, eliminations |
@@ -94,8 +94,9 @@ Any configuration shipped to the browser is public. Database credentials and oth
 
 Implemented routes use hash navigation:
 
-- `/#/`: landing page and the games this device can open: player games remembered on this device and organizer games remembered in this tab.
-- `/#/organizer`: create a game or reopen it using invitation/management codes.
+- `/#/`: landing page with Create a game, Join a game and **Return to a game** buttons. It no longer lists saved games; they live on the return page.
+- `/#/return`: coming back to a game (#144). **Return with your private code** (game invitation code and private player code, `POST /api/access`) admits the same player to `#/player/<id>`, even after the game started or ended, and **Return to a game** lists the games this device remembers (player games, "remembered on this device") and this tab's access (including organizer games), with an empty state when there are none. The home page and both join pages link here.
+- `/#/organizer`: create a game or reopen it using invitation/management codes; the organizer page keeps its own list of organizer games.
 - `/#/organizer/{id}`: share the lobby QR/link/code, see joined status, moderate photos, reset lost recovery codes and start/end games. Organizer pre-add and private invitation generation are retired (#95).
 - `/#/player`: step 1 of joining (#143): just the lobby code and **Continue**. Continue checks the code against `GET /api/join/{code}`, so a wrong code is rejected without leaving the page; an open lobby moves on to step 2. A small "Already playing? Return to a game" link points to `#/return` (built separately). The private-code panel and the saved-games list are no longer on the join pages.
 - `/#/join/{invitationCode}`: step 2 of joining, also what the lobby QR opens. It asks the same lookup and shows "Joining <game>" with first name, surname, the optional photo and **Join game**; New registrations show the recovery code once, so save it privately for cookie loss or another browser. A bad or stale code explains itself with a link back to step 1; a game that has started or ended points returning players to the return page. If this browser already joined the lobby it shows "You're already in as <name>" with **Continue to game** (it exchanges the game-scoped cookie and supplies the resulting bearer to `/api/join`) or **Register a different player**, which explicitly switches this lobby on a shared device. Private codes are never included in the link or JavaScript storage.
