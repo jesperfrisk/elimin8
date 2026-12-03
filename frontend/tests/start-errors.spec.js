@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { selfJoin } from "./helpers/selfJoin.js";
-import { givePlayersPhotos } from "./helpers/photos.js";
 import { openStartModal } from "./helpers/startModal.js";
 
 test("start errors stay visible inside the start modal and explain how to recover", async ({ page, request }, testInfo) => {
@@ -26,14 +25,12 @@ test("start errors stay visible inside the start modal and explain how to recove
   await selfJoin(request, owner.game.invitationCode, "Bob");
   await expect(page.getByRole("row").filter({ hasText: "Bob" }).getByText("Joined", { exact: true })).toBeVisible();
 
-  // Photo gate: Start stays disabled and the missing players are listed.
+  // Photos are optional (#146): no gate, no list of missing photos, Start is enabled.
   modal = await openStartModal(page);
   await modal.getByRole("button", { name: "Individual", exact: true }).click();
-  await expect(modal.getByTestId("missing-photos")).toContainText("Alice Tester");
-  await expect(modal.getByTestId("missing-photos")).toContainText("Bob Tester");
-  await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
-  await givePlayersPhotos(request, base, headers);
   await expect(modal.getByTestId("missing-photos")).toHaveCount(0);
+  await expect(modal).not.toContainText(/photo/i);
+  await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
   await modal.getByRole("button", { name: "Cancel" }).first().click();
 
   const alert = () => page.getByRole("dialog", { name: "Start game" }).getByRole("alert");
@@ -85,19 +82,13 @@ test("start errors stay visible inside the start modal and explain how to recove
   expect((await ended.json()).error).toContain("has ended and cannot be started again");
 });
 
-test("the server refuses to start while a joined player has no photo", async ({ request }) => {
-  const owner = await (await request.post("/api/games", { data: { name: `Photo gate ${Date.now()}` } })).json();
+test("the server starts a game where no joined player has a photo", async ({ request }) => {
+  const owner = await (await request.post("/api/games", { data: { name: `No photos ${Date.now()}` } })).json();
   const base = `/api/games/${owner.game.id}`;
   const headers = { Authorization: `Bearer ${owner.token}` };
-  const alice = await selfJoin(request, owner.game.invitationCode, "Alice");
+  await selfJoin(request, owner.game.invitationCode, "Alice");
   await selfJoin(request, owner.game.invitationCode, "Bob");
   await request.post(`${base}/missions`, { headers, data: { texts: ["Say pineapple."] } });
-  const refused = await request.post(`${base}/start`, { headers });
-  expect(refused.status()).toBe(409);
-  const body = await refused.json();
-  expect(body.missingPhotos.map((p) => p.name).sort()).toEqual(["Alice Tester", "Bob Tester"]);
-  expect(body.missingPhotos.find((p) => p.name === "Alice Tester").id).toBe(alice.id);
-  await givePlayersPhotos(request, base, headers);
   expect((await request.post(`${base}/start`, { headers })).status()).toBe(200);
   await request.post(`${base}/end`, { headers });
 });

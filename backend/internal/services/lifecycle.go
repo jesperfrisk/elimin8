@@ -184,9 +184,6 @@ func (s *GameService) Transition(ctx context.Context, a models.Access, action st
 			if err := assignMissions(g); err != nil {
 				return err
 			}
-			if err := requirePhotos(g); err != nil {
-				return err
-			}
 			g.Status = "active"
 			g.StartedAt = &now
 			startTimer(g, now)
@@ -206,34 +203,4 @@ func (s *GameService) Transition(ctx context.Context, a models.Access, action st
 		return nil
 	})
 	return err
-}
-
-// MissingPhoto names a joined player who has no photo yet.
-type MissingPhoto struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// ErrMissingPhotos means a game cannot start while joined players lack a photo.
-// It carries the players to list for the organizer.
-type ErrMissingPhotos struct{ Players []MissingPhoto }
-
-func (e *ErrMissingPhotos) Error() string {
-	return "every joined player needs a photo before the game can start"
-}
-
-// requirePhotos is the authoritative photo gate: every joined player (the
-// roster a start would include) must have a photo. Invited players who have not
-// joined do not count.
-func requirePhotos(g *models.Game) error {
-	var missing []MissingPhoto
-	for _, p := range g.Players {
-		if p.JoinedAt != nil && p.PhotoID == "" {
-			missing = append(missing, MissingPhoto{ID: p.ID, Name: p.Name})
-		}
-	}
-	if len(missing) > 0 {
-		return &ErrMissingPhotos{Players: missing}
-	}
-	return nil
 }

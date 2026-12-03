@@ -87,13 +87,12 @@ test("manual team assignment in the modal blocks Start until every player is on 
   await modal.getByRole("button", { name: "Assign manually" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(modal.getByTestId("team-blocker")).toContainText("3 unassigned");
-  await expect(modal.getByTestId("missing-photos")).toContainText("Alice Tester");
+  await expect(modal.getByTestId("missing-photos")).toHaveCount(0); // photos are optional (#146)
   await expect(modal.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
   await modal.getByRole("button", { name: "Cancel" }).first().click();
   await expect(modal).toHaveCount(0);
   expect((await (await request.get(base, { headers })).json()).status).toBe("lobby");
 
-  await givePlayersPhotos(request, base, headers);
   modal = await openStartModal(page);
   await modal.getByRole("button", { name: "Teams", exact: true }).click();
   await modal.getByRole("button", { name: "Assign manually" }).click();

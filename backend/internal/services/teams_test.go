@@ -166,6 +166,12 @@ func TestTeamPrivacy(t *testing.T) {
 			if view.Me == nil || view.Me.Team == nil || len(view.Me.Team.Members) != 2 {
 				t.Fatalf("%s: player %s should see own team: %+v", label, p.Name, view.Me)
 			}
+			// Teammate photos are only listed once the game has started (#146).
+			for _, m := range view.Me.Team.Members {
+				if hasPhoto := m.PhotoURL != ""; hasPhoto != (label == "active") {
+					t.Fatalf("%s: teammate %s photoUrl = %q", label, m.Name, m.PhotoURL)
+				}
+			}
 			own := view.Me.Team.Name
 			other := map[string]string{"Crimson": "Azure", "Azure": "Crimson"}[own]
 			// The hunter's own victim card may name the victim's team (#125); nothing else may.

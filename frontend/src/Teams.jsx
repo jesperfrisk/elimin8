@@ -1,4 +1,5 @@
 import React from "react";
+import { PlayerAvatar } from "./PlayerAvatar";
 
 function PlayerTeam({ game }) {
   const team = game.me?.team;
@@ -8,7 +9,14 @@ function PlayerTeam({ game }) {
     <section className="panel" aria-label="Your team">
       <h2>Your team: {team.name}</h2>
       {mates.length ? (
-        <ul>{mates.map(m => <li key={m.id}>{m.name}</li>)}</ul>
+        <ul className="team-mates">
+          {mates.map(m => (
+            <li key={m.id} className="roster-player">
+              <PlayerAvatar id={m.id} name={m.name} photoUrl={m.photoUrl} />
+              <span>{m.name}</span>
+            </li>
+          ))}
+        </ul>
       ) : <p className="muted">You have no teammates.</p>}
     </section>
   );
