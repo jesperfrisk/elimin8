@@ -1,23 +1,23 @@
 import React from "react";
-import { PlayerAvatar } from "./PlayerAvatar";
+import { Tile } from "./BoardTile";
+import "./team-panel.css";
 
+// The player's own team, shown the way the live board shows players: photo or
+// initials, name and live status. Only present once the game has started (the
+// server omits me.team in the lobby).
 function PlayerTeam({ game }) {
   const team = game.me?.team;
   if (!team) return null;
-  const mates = (team.members || []).filter(m => m.id !== game.me.id);
+  const members = team.members || [];
   return (
     <section className="panel" aria-label="Your team">
       <h2>Your team: {team.name}</h2>
-      {mates.length ? (
-        <ul className="team-mates">
-          {mates.map(m => (
-            <li key={m.id} className="roster-player">
-              <PlayerAvatar id={m.id} name={m.name} photoUrl={m.photoUrl} />
-              <span>{m.name}</span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">You have no teammates.</p>}
+      <ul className="team-tiles" aria-label="Team members">
+        {members.map(m => (
+          <Tile key={m.id} player={m} you={m.id === game.me.id} ended={game.status === "ended"} />
+        ))}
+      </ul>
+      {members.length < 2 && <p className="muted">You have no teammates.</p>}
     </section>
   );
 }

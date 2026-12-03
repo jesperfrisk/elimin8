@@ -22,7 +22,18 @@ type TeamSetupView struct {
 }
 
 // TeamView is a player's own team: their name and teammates, nothing else.
+// It is only present once the game has started.
 type TeamView struct {
-	Name    string       `json:"name"`
-	Members []VictimView `json:"members"`
+	Name    string           `json:"name"`
+	Members []TeamMemberView `json:"members"`
+}
+
+// TeamMemberView is a joined teammate as the live board shows them: identity,
+// photo and status (active, eliminated or withdrawn). Never missions, targets
+// or kill counts.
+type TeamMemberView struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Status   string `json:"status"`
+	PhotoURL string `json:"photoUrl,omitempty"`
 }

@@ -1,0 +1,20 @@
+/* Team panel tiles (#149). The tiles themselves are the board's (board.css);
+   this only supplies the board palette they read (normally set on .board) and a
+   wrapping grid sized for the app chrome. */
+.team-tiles {
+  --board-ink: #eef1e9;
+  --board-strip: #070b09;
+  --board-grey: #aab3ad;
+  --tile: 8.5rem;
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+@media (max-width: 480px) {
+  .team-tiles {
+    --tile: 7rem;
+  }
+}
