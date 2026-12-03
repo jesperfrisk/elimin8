@@ -51,9 +51,11 @@ func firstPending(g *models.Game, killerIDs ...string) error {
 // RerollPlayer is the organizer's safety valve for one player X. X keeps their
 // hunter; X's victim B is moved to a random team-safe place elsewhere in the
 // living circle, so exactly three victims change: X (to B's old victim), B's
-// new hunter (to B) and B (to B's new victim). X also gets a new mission. In a
-// team game with no safe circle (fallback targeting) X instead gets a
-// different least-hunted opponent. Everything is one revision-checked write.
+// new hunter (to B) and B (to B's new victim). When that is impossible (always
+// so in a 2-team game) B is swapped with a living teammate of B instead, which
+// changes four victims. X also gets a new mission. In a team game with no safe
+// circle (fallback targeting) X instead gets a different least-hunted
+// opponent. Everything is one revision-checked write.
 func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerID string) error {
 	if a.PlayerID != "" {
 		return ErrForbidden
@@ -96,8 +98,11 @@ func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerI
 	return err
 }
 
-// rerollInCircle moves x's victim to a random safe place and returns the three
-// players whose victim changed.
+// rerollInCircle gives x a new victim inside the living circle and returns the
+// players whose victim changed. First choice: move x's victim B to a random
+// safe place elsewhere (three changes). When that is impossible (in a 2-team
+// game always, because x's next-next victim is a teammate), swap B with a
+// teammate D of B instead (four changes). It refuses only when both fail.
 func rerollInCircle(g *models.Game, x *models.Player, circle []int) ([]*models.Player, error) {
 	n := len(circle)
 	pos := -1
@@ -106,11 +111,38 @@ func rerollInCircle(g *models.Game, x *models.Player, circle []int) ([]*models.P
 			pos = i
 		}
 	}
-	at := func(k int) *models.Player { return &g.Players[circle[((pos+k)%n+n)%n]] }
 	if n < 4 {
 		return nil, ErrRerollImpossible
 	}
-	hunter, b, c := at(-1), at(1), at(2)
+	// seq walks the circle from x: seq[0] = x, seq[1] = x's victim, ...,
+	// seq[n-1] = x's hunter.
+	seq := make([]*models.Player, n)
+	for k := range seq {
+		seq[k] = &g.Players[circle[(pos+k)%n]]
+	}
+	changed, moveErr := rerollMoveVictim(g, seq)
+	if moveErr == nil {
+		return changed, nil
+	}
+	changed, swapErr := rerollSwapWithTeammate(g, seq)
+	if swapErr == nil {
+		return changed, nil
+	}
+	// A pending claim is the more useful thing to tell the organizer.
+	if errors.Is(moveErr, ErrPendingElimination) {
+		return nil, moveErr
+	}
+	if errors.Is(swapErr, ErrPendingElimination) {
+		return nil, swapErr
+	}
+	return nil, ErrRerollImpossible
+}
+
+// rerollMoveVictim moves x's victim b to a random safe place: x gets b's old
+// victim c, b's new hunter gets b, and b gets that hunter's old victim.
+func rerollMoveVictim(g *models.Game, seq []*models.Player) ([]*models.Player, error) {
+	n := len(seq)
+	x, b, c, hunter := seq[0], seq[1], seq[2], seq[n-1]
 	if circleKey(g, x) == circleKey(g, c) {
 		return nil, ErrRerollImpossible
 	}
@@ -121,9 +153,7 @@ func rerollInCircle(g *models.Game, x *models.Player, circle []int) ([]*models.P
 	// edge u->v of it, except x's own edges (x keeps its hunter, and the edge
 	// x->c is where b came from).
 	rest := make([]*models.Player, 0, n-1)
-	for k := 2; k < n; k++ {
-		rest = append(rest, at(k))
-	}
+	rest = append(rest, seq[2:]...)
 	rest = append(rest, x)
 	type slot struct{ u, v *models.Player }
 	var safe []slot
@@ -153,6 +183,53 @@ func rerollInCircle(g *models.Game, x *models.Player, circle []int) ([]*models.P
 	pick.u.VictimID = b.ID
 	b.VictimID = pick.v.ID
 	return []*models.Player{x, pick.u, b}, nil
+}
+
+// rerollSwapWithTeammate swaps x's victim b with a random living teammate d of
+// b (d is never x's hunter, so x keeps its hunter):
+//
+//	H -> x -> b -> c -> ... -> p -> d -> e   becomes
+//	H -> x -> d -> c -> ... -> p -> b -> e
+//
+// b and d are interchangeable for team purposes, so every new neighbour pair
+// already existed as an allowed pair: the circle stays one cycle and
+// team-safe. Exactly four victims change: x, d, p (d's old hunter) and b. In
+// an individual game nobody shares b's key, so there is no candidate.
+func rerollSwapWithTeammate(g *models.Game, seq []*models.Player) ([]*models.Player, error) {
+	n := len(seq)
+	x, b := seq[0], seq[1]
+	var cands []int
+	var pending error
+	for j := 2; j < n-1; j++ { // seq[n-1] is x's hunter
+		d := seq[j]
+		if circleKey(g, d) != circleKey(g, b) {
+			continue
+		}
+		if err := firstPending(g, x.ID, b.ID, d.ID, seq[j-1].ID); err != nil {
+			pending = err
+			continue
+		}
+		cands = append(cands, j)
+	}
+	if len(cands) == 0 {
+		if pending != nil {
+			return nil, pending
+		}
+		return nil, ErrRerollImpossible
+	}
+	j := cands[victimIntn(len(cands))]
+	next := append([]*models.Player(nil), seq...)
+	next[1], next[j] = next[j], next[1]
+	var changed []*models.Player
+	for k, p := range next {
+		if v := next[(k+1)%n]; p.VictimID != v.ID {
+			changed = append(changed, p)
+		}
+	}
+	for k, p := range next {
+		p.VictimID = next[(k+1)%n].ID
+	}
+	return changed, nil
 }
 
 // rerollFallback gives x a different living opponent with the fewest hunters
