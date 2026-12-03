@@ -462,3 +462,201 @@ func TestOnlyTheAffectedPlayerSeesTheRerollMarker(t *testing.T) {
 		}
 	}
 }
+
+func alternatingTeams(n int) []string {
+	teams := make([]string, n)
+	for i := range teams {
+		teams[i] = []string{"a", "b"}[i%2]
+	}
+	return teams
+}
+
+func changedVictims(before, after *models.Game) map[string]bool {
+	changed := map[string]bool{}
+	bv, av := victims(before), victims(after)
+	for id, v := range bv {
+		if av[id] != v {
+			changed[id] = true
+		}
+	}
+	return changed
+}
+
+// assertSwapReroll checks the invariants of a teammate-swap reroll of x.
+func assertSwapReroll(t *testing.T, before, after *models.Game, x string) {
+	t.Helper()
+	assertOneCycle(t, after, true)
+	bv, av := victims(before), victims(after)
+	changed := changedVictims(before, after)
+	if len(changed) != 4 || !changed[x] {
+		t.Fatalf("x=%s: changed %v, want exactly 4 including x", x, changed)
+	}
+	if av[x] == bv[x] {
+		t.Fatalf("x=%s kept its victim", x)
+	}
+	for id, v := range av {
+		if v == x && bv[id] != v {
+			t.Fatalf("x=%s: hunter %s changed", x, id)
+		}
+	}
+	marks := changedMarkers(after)
+	if len(marks) != 4 {
+		t.Fatalf("markers %v, changed %v", marks, changed)
+	}
+	for id := range changed {
+		if !marks[id] {
+			t.Fatalf("%s changed without a marker", id)
+		}
+	}
+	for i := range after.Players {
+		p, old := after.Players[i], before.Players[i]
+		if (p.ID == x) == (p.Mission == old.Mission) {
+			t.Fatalf("mission of %s: %q -> %q", p.ID, old.Mission, p.Mission)
+		}
+	}
+	if after.Revision != before.Revision+1 {
+		t.Fatal("reroll must be one revision-checked write")
+	}
+}
+
+func TestRerollPlayerTwoTeamGamesSwapTheVictimWithATeammate(t *testing.T) {
+	ctx := context.Background()
+	// Four players cannot work: see the four-player refusal test below.
+	for _, n := range []int{6, 8, 10} {
+		for x := 0; x < n; x++ {
+			for round := 0; round < 30; round++ {
+				s, repo := rerollGame(t, n, alternatingTeams(n))
+				before := load(t, repo)
+				if err := s.RerollPlayer(ctx, rerollOrganizer, fmt.Sprint(x)); err != nil {
+					t.Fatalf("n=%d x=%d: %v", n, x, err)
+				}
+				assertSwapReroll(t, before, load(t, repo), fmt.Sprint(x))
+			}
+		}
+	}
+}
+
+func TestRerollPlayerSwapAdjacentCase(t *testing.T) {
+	// 0a->1b->2a->3b->4a->5b->0: x=0, b=1, c=2, d=3 (5 is x's hunter, so 3 is
+	// the only candidate). Expected: 0->3->2->1->4, with 4->5->0 untouched.
+	for round := 0; round < 20; round++ {
+		s, repo := rerollGame(t, 6, alternatingTeams(6))
+		before := load(t, repo)
+		if err := s.RerollPlayer(context.Background(), rerollOrganizer, "0"); err != nil {
+			t.Fatal(err)
+		}
+		after := load(t, repo)
+		want := map[string]string{"0": "3", "3": "2", "2": "1", "1": "4", "4": "5", "5": "0"}
+		for id, v := range victims(after) {
+			if v != want[id] {
+				t.Fatalf("victims %v, want %v", victims(after), want)
+			}
+		}
+		assertSwapReroll(t, before, after, "0")
+	}
+}
+
+func TestRerollPlayerSwapRefusedInFourPlayerTwoTeamGame(t *testing.T) {
+	// 0a->1b->2a->3b: the only teammate of 1 is 3, x=0's hunter. Swapping would
+	// reverse the circle and change x's hunter, so it is refused.
+	s, repo := rerollGame(t, 4, alternatingTeams(4))
+	before := load(t, repo)
+	for x := 0; x < 4; x++ {
+		if err := s.RerollPlayer(context.Background(), rerollOrganizer, fmt.Sprint(x)); !errors.Is(err, services.ErrRerollImpossible) {
+			t.Fatalf("x=%d: got %v", x, err)
+		}
+	}
+	if after := load(t, repo); after.Revision != before.Revision {
+		t.Fatal("refused reroll wrote the game")
+	}
+}
+
+func TestRerollPlayerPrefersMovingTheVictimOverSwapping(t *testing.T) {
+	ctx := context.Background()
+	// Three teams, x's next-next victim is a stranger: the move works, so the
+	// swap (four changes) must not be used even though swap candidates exist.
+	teams := []string{"a", "b", "c", "a", "b", "c", "a", "b", "c", "a", "b", "c"}
+	for round := 0; round < 60; round++ {
+		s, repo := rerollGame(t, len(teams), teams)
+		before := load(t, repo)
+		if err := s.RerollPlayer(ctx, rerollOrganizer, "0"); err != nil {
+			t.Fatal(err)
+		}
+		after := load(t, repo)
+		assertOneCycle(t, after, true)
+		if changed := changedVictims(before, after); len(changed) != 3 {
+			t.Fatalf("changed %v, want the three-change move", changed)
+		}
+		if len(changedMarkers(after)) != 3 {
+			t.Fatalf("markers %v", changedMarkers(after))
+		}
+	}
+}
+
+func TestRerollPlayerSwapsInAThreeTeamGameWhenNoSlotExists(t *testing.T) {
+	// 0a->1b->2a->3b->4a->5c->0: x=0 would target its teammate 2 (the move is
+	// impossible); b's only eligible teammate is 3.
+	for round := 0; round < 20; round++ {
+		s, repo := rerollGame(t, 6, []string{"a", "b", "a", "b", "a", "c"})
+		before := load(t, repo)
+		if err := s.RerollPlayer(context.Background(), rerollOrganizer, "0"); err != nil {
+			t.Fatal(err)
+		}
+		assertSwapReroll(t, before, load(t, repo), "0")
+	}
+}
+
+func TestRerollPlayerSwapRespectsPendingClaims(t *testing.T) {
+	ctx := context.Background()
+	player := func(id string) models.Access { return models.Access{GameID: "reroll-game", PlayerID: id} }
+	// 6 players, x=0: the only swap is b=1 with d=3, changing 0, 3, 2 and 1.
+	// Player i hunts player i+1, so the blocker named is the claimant's victim.
+	for claimant := 0; claimant <= 3; claimant++ {
+		t.Run(fmt.Sprintf("claim by %d blocks the only swap", claimant), func(t *testing.T) {
+			s, repo := rerollGame(t, 6, alternatingTeams(6))
+			if _, err := s.ReportElimination(ctx, player(fmt.Sprint(claimant)), fmt.Sprint(claimant+1)); err != nil {
+				t.Fatal(err)
+			}
+			before := load(t, repo)
+			err := s.RerollPlayer(ctx, rerollOrganizer, "0")
+			if !errors.Is(err, services.ErrPendingElimination) || err.Error() != fmt.Sprintf("Wait until Player %d has answered", claimant+1) {
+				t.Fatalf("got %v", err)
+			}
+			if after := load(t, repo); after.Revision != before.Revision {
+				t.Fatal("blocked reroll wrote the game")
+			}
+		})
+	}
+	t.Run("claim by an unaffected player does not block", func(t *testing.T) {
+		s, repo := rerollGame(t, 6, alternatingTeams(6))
+		if _, err := s.ReportElimination(ctx, player("4"), "5"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RerollPlayer(ctx, rerollOrganizer, "0"); err != nil {
+			t.Fatal(err)
+		}
+		if p := load(t, repo).Players[4]; p.VictimID != "5" || p.AssignmentChangedAt != nil {
+			t.Fatalf("player with a pending claim was rerolled: %+v", p)
+		}
+	})
+	t.Run("a candidate whose swap would change a claimant is skipped", func(t *testing.T) {
+		// 8 players, x=0: candidates d=3 (changes 0,3,2,1) and d=5 (changes
+		// 0,5,4,1). A claim by 2 leaves d=5; a claim by 4 leaves d=3.
+		for claimant := 2; claimant <= 4; claimant += 2 {
+			for round := 0; round < 30; round++ {
+				s, repo := rerollGame(t, 8, alternatingTeams(8))
+				if _, err := s.ReportElimination(ctx, player(fmt.Sprint(claimant)), fmt.Sprint(claimant+1)); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.RerollPlayer(ctx, rerollOrganizer, "0"); err != nil {
+					t.Fatalf("a free swap existed: %v", err)
+				}
+				g := load(t, repo)
+				if p := g.Players[claimant]; p.AssignmentChangedAt != nil || p.VictimID != fmt.Sprint(claimant+1) {
+					t.Fatalf("claimant %d was rerolled: %+v", claimant, p)
+				}
+				assertOneCycle(t, g, true)
+			}
+		}
+	})
+}
