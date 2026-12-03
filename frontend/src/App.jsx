@@ -5,6 +5,7 @@ import { Home } from "./Home";
 import { OrganizerHome } from "./OrganizerHome";
 import { PlayerHome } from "./PlayerHome";
 import { JoinPage } from "./JoinPage";
+import { ReturnPage } from "./ReturnPage";
 import { PlayerGateway } from "./PlayerGateway";
 import { GamePage } from "./GamePage";
 import { Board } from "./Board";
@@ -159,6 +160,8 @@ export function App() {
           <JoinPage key={gameId} code={gameId} admitted={admitted} />
         ) : role === "join" ? (
           <PlayerHome />
+        ) : role === "return" ? (
+          <ReturnPage run={run} busy={busy} admitted={admitted} saved={listed} />
         ) : gameId && access ? (
           <GamePage
             key={`${role}/${gameId}`}
@@ -204,7 +207,7 @@ export function App() {
         ) : role === "player" ? (
           <PlayerHome />
         ) : (
-          <Home saved={listed} />
+          <Home />
         )}
       </main>
       <footer>
