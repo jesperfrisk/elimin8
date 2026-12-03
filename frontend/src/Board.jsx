@@ -235,7 +235,7 @@ function useBox(ref) {
   return box;
 }
 
-function useFullscreen() {
+function useFullscreen(targetRef) {
   const [active, setActive] = useState(!!document.fullscreenElement);
   useEffect(() => {
     const change = () => setActive(!!document.fullscreenElement);
@@ -246,7 +246,7 @@ function useFullscreen() {
   const toggle = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      else await (targetRef?.current ?? document.documentElement).requestFullscreen();
     } catch {
       /* Fullscreen can be refused (iframes, some TV browsers); nothing to do. */
     }
@@ -376,9 +376,14 @@ function Grid({ board, active }) {
   );
 }
 
-export function Board({ gameId }) {
+// embedded: the same board rendered inside the app chrome (the player menu's
+// Board tab, #148) instead of as its own page. Only the sizing changes: content
+// and behaviour are identical, except that fullscreen shows just the board and
+// the browser tab title is left alone.
+export function Board({ gameId, embedded = false }) {
   const { board, missing, failed, live, feed } = useBoard(gameId);
-  const fullscreen = useFullscreen();
+  const rootRef = useRef(null);
+  const fullscreen = useFullscreen(embedded ? rootRef : undefined);
   const { pending, active } = useMoments(feed);
   const sound = getBoardSound();
   const soundControls = useSoundControls(sound);
@@ -386,14 +391,16 @@ export function Board({ gameId }) {
   const { recap } = useRecap(`/api/board/${gameId}/recap`, undefined, board?.status === "ended" && !pending.finale);
   const [showPlayers, setShowPlayers] = useState(false);
   useEffect(() => {
+    if (embedded) return undefined;
     if (board?.name) document.title = `${board.name} · Elimin8 board`;
     return () => {
       document.title = "Elimin8";
     };
-  }, [board?.name]);
+  }, [board?.name, embedded]);
+  const rootClass = `board${embedded ? " embedded" : ""}`;
   if (missing) {
     return (
-      <div className="board board-center">
+      <div className={`${rootClass} board-center`} ref={rootRef}>
         <h1>Board not found</h1>
         <p>This link doesn’t match a game. Check the link with the organizer.</p>
         <a className="button" href="#/">Go to Elimin8</a>
@@ -402,7 +409,7 @@ export function Board({ gameId }) {
   }
   if (!board) {
     return (
-      <div className="board board-center" role="status">
+      <div className={`${rootClass} board-center`} role="status" ref={rootRef}>
         <h1>{failed ? "Can’t reach the game" : "Loading the board…"}</h1>
         {failed && <p>Retrying automatically.</p>}
       </div>
@@ -415,11 +422,11 @@ export function Board({ gameId }) {
   const view = { ...board, players, status: board.status === "ended" && !ended ? "active" : board.status };
   const shownActive = players.filter((p) => p.status === "active").length;
   return (
-    <div className="board" data-state={view.status}>
+    <div className={rootClass} data-state={view.status} ref={rootRef}>
       <header className="board-header">
         <div className="board-title">
           <span className="board-brand">elimin<b>8</b></span>
-          <h1>{board.name}</h1>
+          {embedded ? <h2>{board.name}</h2> : <h1>{board.name}</h1>}
         </div>
         <div className="board-stats">
           {view.status !== "lobby" && (
@@ -462,4 +469,9 @@ export function Board({ gameId }) {
       )}
     </div>
   );
+}
+
+// Game page panel (slots.jsx): the live board inside the player's Board tab.
+export function BoardPanel({ game }) {
+  return <Board key={game.id} gameId={game.id} embedded />;
 }

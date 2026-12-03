@@ -19,6 +19,7 @@
     var(--board-bg);
 }
 .board h1,
+.board h2,
 .board p {
   margin: 0;
   color: inherit;
@@ -597,4 +598,20 @@
   100% {
     opacity: 1;
   }
+}
+
+/* ---------- embedded (player menu, Board tab) ---------- */
+.board.embedded {
+  height: clamp(26rem, calc(100dvh - 9rem), 60rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.board.embedded:fullscreen {
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+.board.embedded .board-title h2 {
+  font-size: clamp(1.1rem, 4.5vw, 1.8rem);
+  line-height: 1.1;
 }

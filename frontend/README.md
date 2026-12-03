@@ -43,7 +43,7 @@ make frontend-build
 | `PlayerView.jsx` | Player status card, victim/mission, eliminations |
 | `LobbyMissions.jsx`, `Eliminations.jsx` | Mission setup and elimination confirmation |
 | `MissionPresets.jsx`, `missionPresetCatalog.js` | Optional built-in mission picker; selected tasks become ordinary game-local missions through the existing API |
-| `Teams.jsx`, `Timer.jsx`, `Withdrawal.jsx`, `KillBoard.jsx`, `Results.jsx` | Shipped Phase 1 team setup, countdown, confirmed withdrawal, authenticated status board and final results |
+| `Teams.jsx`, `Timer.jsx`, `Withdrawal.jsx`, `Results.jsx` | Shipped Phase 1 team setup, countdown, confirmed withdrawal and final results |
 | `slots.jsx` | Extension points for new panels (below) |
 | `GameMenu.jsx` | Hamburger menu + section state for active-game players (Hunt / Team / Board / Me) |
 | `common.jsx` | Shared helpers: `PageHeading`, `CopyButton`, `formatDate` |
@@ -56,15 +56,15 @@ make frontend-build
 
 ### Adding a panel
 
-Game features use their own component plus an import and an entry in `src/slots.jsx` for each phase where the panel appears. Teams, withdrawals, Kill Board, timer and results already use these slots.
+Game features use their own component plus an import and an entry in `src/slots.jsx` for each phase where the panel appears. Teams, withdrawals, timer and results already use these slots.
 
 | Array | Rendered when | Typical use |
 | --- | --- | --- |
 | `lobbyPanels` | `game.status === "lobby"` | team editor, timer setup |
-| `inGamePanels` | `game.status === "active"` | withdrawal, Kill Board, countdown |
+| `inGamePanels` | `game.status === "active"` | withdrawal, countdown |
 | `gameOverPanels` | `game.status === "ended"` | results |
 
-Panels render below the existing game content for every viewer and receive `game`, `access`, `action` and `busy` (see the comment in `slots.jsx`). A panel checks `access.role` itself and returns `null` when it has nothing to show. Lobby panels are Timer and Teams; active-game panels add Withdrawal and KillBoard; the ended-game slot renders Results. For active-game players the panels are split across menu sections instead (`huntPanels`, `teamPanels`, `boardPanels`, `mePanels` in `slots.jsx`); add new in-game panels to one of those.
+Panels render below the existing game content for every viewer and receive `game`, `access`, `action` and `busy` (see the comment in `slots.jsx`). A panel checks `access.role` itself and returns `null` when it has nothing to show. Lobby panels are Timer and Teams; active-game panels add Withdrawal; the ended-game slot renders Results. For active-game players the panels are split across menu sections instead (`huntPanels`, `teamPanels`, `boardPanels`, `mePanels` in `slots.jsx`); add new in-game panels to one of those.
 
 ## Available Experience
 
@@ -72,19 +72,18 @@ Panels render below the existing game content for every viewer and receive `game
 - Join a game using an invitation link or game code.
 - View private targets and missions once a game starts; view own teammates as soon as lobby teams are configured. Starting freezes the teammate list to included participants, excluding unjoined invitees (#51).
 - Report and confirm eliminations, and confirm voluntary withdrawals.
-- View the authenticated Kill Board with player statuses and a count for each status; a separate timer panel shows remaining time when enabled.
+- Watch the live board in the menu's Board tab (the same `Board.jsx` as `#/board/<gameId>`, rendered with `embedded`); a separate timer panel shows remaining time when enabled.
 - Provide organizer controls and show final results after the game ends.
 
 ## API and Privacy
 
 The backend is authoritative for game state, permissions, assignments, scores, and timers. The frontend must use responses scoped to the current user's access. Hiding information in the UI is not a substitute for server-side authorization.
 
-The public Kill Board must not reveal targets, missions, teams, killer identities, or in-game kill counts.
+The public board must not reveal targets, missions, teams, killer identities, or in-game kill counts.
 
-The current in-game Kill Board requires organizer/player access and returns only
-IDs, names and status. Authenticated game views also expose optional elimination
-timestamps on shared participant entries. Privacy verification must check both
-payloads. Organizers receive no in-game kill totals either; scores appear only
+The in-game Board tab uses the anonymous board API (the authenticated Kill Board
+was removed in #148). Authenticated game views also expose optional elimination
+timestamps on shared participant entries; privacy verification must cover them. Organizers receive no in-game kill totals either; scores appear only
 in post-game result/recap responses. The anonymous board API is implemented in
 #36, and the `#/board/<gameId>` page is implemented in #39. Public recap access
 and its UI remain pending #42.

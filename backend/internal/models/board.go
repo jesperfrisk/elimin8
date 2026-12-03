@@ -31,3 +31,10 @@ type BoardTimer struct {
 	RemainingSeconds *int64     `json:"remainingSeconds"`
 	EndReason        *string    `json:"endReason"`
 }
+
+// Player statuses on the public board and in the shared participant list.
+const (
+	BoardActive     = "active"
+	BoardEliminated = "eliminated"
+	BoardWithdrawn  = "withdrawn"
+)
