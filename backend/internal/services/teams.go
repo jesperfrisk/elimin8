@@ -241,7 +241,13 @@ func teamViewFor(g *models.Game, playerID string) *models.TeamView {
 		if g.StartedAt != nil && !p.Included {
 			continue
 		}
-		view.Members = append(view.Members, models.VictimView{ID: p.ID, Name: p.Name})
+		member := models.VictimView{ID: p.ID, Name: p.Name}
+		if g.StartedAt != nil {
+			// Photos of players in a started game are already public on the
+			// board; teammates get theirs so the team panel can show them (#146).
+			member.PhotoURL = PhotoURL(g.ID, p.PhotoID)
+		}
+		view.Members = append(view.Members, member)
 	}
 	return view
 }

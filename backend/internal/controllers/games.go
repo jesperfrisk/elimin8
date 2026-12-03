@@ -59,11 +59,6 @@ func gameJSON(w http.ResponseWriter, status int, v any) {
 func gameError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	message := "Something went wrong. Please try again."
-	var missing *services.ErrMissingPhotos
-	if errors.As(err, &missing) {
-		gameJSON(w, 409, map[string]any{"error": missing.Error(), "missingPhotos": missing.Players})
-		return
-	}
 	switch {
 	case errors.Is(err, services.ErrInvalid):
 		status = 400

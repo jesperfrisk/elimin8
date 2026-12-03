@@ -19,7 +19,7 @@
 .recap-hero h2 { font-size: clamp(1.8rem, 4.5vw, 5rem); color: var(--recap-lime); }
 .recap-winners { margin: 0.6em 0; display: flex; flex-wrap: wrap; gap: 1em; justify-content: center; }
 .recap-winners li { display: flex; align-items: center; gap: 0.6em; font-size: clamp(1.4rem, 3.4vw, 4rem); }
-.recap-avatar { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; border: 3px solid var(--recap-lime); font-size: 0.6em; }
+.recap-winners .recap-avatar { --avatar-size: 1.6em; border: 3px solid var(--recap-lime); font-size: 0.6em; }
 .recap-reason, .recap-tie { margin: 0.3em 0; }
 .recap-grid { display: grid; gap: clamp(0.6rem, 1.2vw, 1.6rem); grid-template-columns: 1fr; }
 @media (min-width: 900px) { .recap-grid { grid-template-columns: 1fr 1fr; } }

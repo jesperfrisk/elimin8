@@ -154,7 +154,7 @@ Game lifecycle, organizer rosters, lobby missions, manual/random teams, team-saf
 | POST | `/api/games/{id}/players/{player}/code` | Organizer: reset a player's code and revoke prior credentials |
 | POST | `/api/games/{id}/missions` | Organizer, lobby only: add `{ "texts": ["Get a high-five.", "Say pineapple."] }`; returns enabled mission entries |
 | PATCH | `/api/games/{id}/missions/{mission}` | Organizer, lobby only: set `{ "enabled": false }` or `{ "enabled": true }` |
-| POST | `/api/games/{id}/start` | Organizer: require two joined players and an enabled mission and a photo for every joined player (409 `missingPhotos: [{id, name}]` otherwise), atomically assign missions and a victim circle, freeze participants, and activate the lobby |
+| POST | `/api/games/{id}/start` | Organizer: require two joined players and an enabled mission (photos are optional, #146), atomically assign missions and a victim circle, freeze participants, and activate the lobby |
 | POST | `/api/games/{id}/end` | Organizer: end a lobby or active game permanently |
 | PATCH | `/api/games/{id}/settings` | Organizer, lobby only: `{ "mode": "individual" \| "team" }` |
 | PUT | `/api/games/{id}/teams` | Organizer, lobby, team mode: full replace with `{ "teams": [ { "id"?, "name", "playerIds": [] } ] }`; returns `{ "teams" }` |

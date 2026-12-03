@@ -1,6 +1,6 @@
-// The server refuses to start a game while a joined player has no photo (#126).
-// Specs that start games call this first: it uploads a placeholder photo for
-// every joined player that has none, as the organizer, via the real API.
+// Photos are optional (#146); starting never needs them. Specs that exercise
+// photo display call this to upload a placeholder photo for every joined player
+// that has none, as the organizer, via the real API.
 // `headers` is the organizer's `{ Authorization: "Bearer ..." }` object.
 const PLACEHOLDER_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",

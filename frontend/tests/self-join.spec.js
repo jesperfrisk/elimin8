@@ -176,6 +176,7 @@ async function makeJpeg(page) {
   });
   return Buffer.from(url.split(",")[1], "base64");
 }
+// The lobby no longer nags for a photo (#146); this text must never appear.
 const nag = (page) => page.getByText("Add a photo so your hunter can find you", { exact: true });
 
 for (const link of [false, true]) {
@@ -205,14 +206,15 @@ for (const link of [false, true]) {
   });
 }
 
-test("one-screen join without a photo enters the lobby with a nag that disappears after upload", async ({ page, request }) => {
+test("one-screen join without a photo enters the lobby with no nag, and a photo can still be added", async ({ page, request }) => {
   const owner = await createGame(request);
   await page.setViewportSize({ width: 360, height: 800 });
   await submitJoin(page, owner.game.invitationCode, "No photo", { link: true });
   await readCode(page);
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
   await expect(page.getByText("Playing as No photo", { exact: true })).toBeVisible();
-  await expect(nag(page)).toBeVisible();
+  await expect(nag(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Your photo" })).toBeVisible();
   await page.getByTestId("photo-gallery").setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: await makeJpeg(page) });
   await page.getByRole("button", { name: "Use this photo" }).click();
   await expect(nag(page)).toHaveCount(0);
@@ -233,6 +235,7 @@ test("a failed photo upload keeps the registration and the lobby offers a retry"
   await expect(page.getByRole("alert")).toContainText("Your photo did not upload");
   await page.getByRole("button", { name: "Continue to game", exact: true }).click();
   await expect(page.getByText("Playing as Retry person", { exact: true })).toBeVisible();
-  await expect(nag(page)).toBeVisible();
+  await expect(nag(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Your photo" })).toBeVisible();
   expect((await roster(request, owner)).players).toHaveLength(1);
 });
