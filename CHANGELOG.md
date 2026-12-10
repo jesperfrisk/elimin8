@@ -7,6 +7,12 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Random targets (#174): under **Game options** in the Start game modal the organizer can choose
+  **Random** instead of **Circle**. Several players can then hunt the same person, never a
+  teammate, and when a target is out all their hunters get a new random one. Hunters sharing a
+  target can report at the same time. The notice after a reroll now reads "You have a new target
+  or mission". Also fixed: a player nobody was hunting (possible in lopsided team games) could
+  not withdraw.
 - Dark live board, UI (#173): **Game options** in the Start game modal can darken the board when
   a chosen number of players are left, showing numbers only or nothing but eyes in the dark and
   a clock. The organizer can darken or light the board and change the settings during the game.

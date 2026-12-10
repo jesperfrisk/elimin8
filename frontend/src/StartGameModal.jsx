@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api";
 import { gameActionError } from "./gameActionError";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { BlackoutFields, GameOptions, blackoutBody, blackoutChanged, blackoutDraft, blackoutValid } from "./GameOptions";
+import { BlackoutFields, GameOptions, TargetFields, blackoutBody, blackoutChanged, blackoutDraft, blackoutValid } from "./GameOptions";
 import "./StartGameModal.css";
 
 // Reason a team-mode start would be refused for these draft teams, or "".
@@ -33,6 +33,8 @@ export function StartGameModal({ game, access, refresh, onClose }) {
   const [teamCount, setTeamCount] = useState("2");
   const [draft, setDraft] = useState([]);
   const [dirty, setDirty] = useState(false);
+  const savedTargets = game.targetMode || "circle";
+  const [targetMode, setTargetMode] = useState(savedTargets);
   const [blackout, setBlackout] = useState(() => blackoutDraft(game.blackout, joined.length));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
@@ -108,6 +110,9 @@ export function StartGameModal({ game, access, refresh, onClose }) {
         });
       }
       // Options are saved first: if that fails the game does not start.
+      if (targetMode !== savedTargets) {
+        await call("/settings", { method: "PATCH", body: { targetMode } });
+      }
       if (blackoutChanged(blackout, game.blackout)) {
         await call("/blackout", { method: "PUT", body: blackoutBody(blackout) });
       }
@@ -202,6 +207,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
         )}
 
         <GameOptions>
+          <TargetFields value={targetMode} onChange={setTargetMode} disabled={working} />
           <BlackoutFields draft={blackout} onChange={setBlackout} aliveCount={joined.length} disabled={working} />
         </GameOptions>
 

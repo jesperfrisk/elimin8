@@ -47,7 +47,7 @@ func TestSaveUpdateUnsetsClearedOptionalFields(t *testing.T) {
 	now := time.Now().UTC()
 	full := &models.Game{ID: "g", Revision: 2, Players: []models.Player{}, Missions: []models.LobbyMission{}, Eliminations: []models.Elimination{},
 		StartedAt: &now, EndedAt: &now, WinnerID: "w", WinnerKind: "team", Mode: models.ModeTeam, Teams: []models.Team{{ID: "t", Name: "Red"}},
-		Timer: &models.Timer{DurationMinutes: 45}, EndReason: "timer", Result: &models.GameResult{}, Withdrawals: []models.Withdrawal{{PlayerID: "p"}}, Blackout: &models.Blackout{Style: models.BlackoutCounts}}
+		Timer: &models.Timer{DurationMinutes: 45}, EndReason: "timer", Result: &models.GameResult{}, Withdrawals: []models.Withdrawal{{PlayerID: "p"}}, Blackout: &models.Blackout{Style: models.BlackoutCounts}, TargetMode: models.TargetsRandom}
 	if got := unsetKeys(t, full); len(got) != 0 {
 		t.Fatalf("a fully populated game should unset nothing, got %v", got)
 	}
@@ -60,7 +60,7 @@ func TestSaveUpdateUnsetsClearedOptionalFields(t *testing.T) {
 	}
 
 	bare := &models.Game{ID: "g", Revision: 1}
-	want := []string{"blackout", "endReason", "endedAt", "mode", "result", "startedAt", "teams", "timer", "winnerId", "winnerKind", "withdrawals"}
+	want := []string{"blackout", "endReason", "endedAt", "mode", "result", "startedAt", "targetMode", "teams", "timer", "winnerId", "winnerKind", "withdrawals"}
 	if got := unsetKeys(t, bare); !reflect.DeepEqual(got, want) {
 		t.Fatalf("a bare game must unset every optional field\n got %v\nwant %v", got, want)
 	}

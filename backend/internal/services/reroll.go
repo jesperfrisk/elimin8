@@ -55,7 +55,7 @@ func firstPending(g *models.Game, killerIDs ...string) error {
 // so in a 2-team game) B is swapped with a living teammate of B instead, which
 // changes four victims. X also gets a new mission. In a team game with no safe
 // circle (fallback targeting) X instead gets a different least-hunted
-// opponent. Everything is one revision-checked write.
+// opponent, and in random target mode a different random one. Everything is one revision-checked write.
 func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerID string) error {
 	if a.PlayerID != "" {
 		return ErrForbidden
@@ -78,7 +78,9 @@ func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerI
 		now := s.now()
 		var changed []*models.Player
 		var err error
-		if circle := livingCircle(g); circle != nil && (g.Mode != models.ModeTeam || circleIsSafe(g, circle)) {
+		if randomTargets(g) {
+			changed, err = rerollRandom(g, x)
+		} else if circle := livingCircle(g); circle != nil && (g.Mode != models.ModeTeam || circleIsSafe(g, circle)) {
 			changed, err = rerollInCircle(g, x, circle)
 		} else {
 			changed, err = rerollFallback(g, x)
@@ -317,17 +319,21 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 			return ErrRerollImpossible
 		}
 		now := s.now()
-		circle, err := arrangeCircle(g, append([]int(nil), living...))
-		if err != nil && !errors.Is(err, ErrNoValidAssignment) {
-			return err
-		}
-		for _, i := range living {
-			g.Players[i].VictimID = ""
-		}
-		if err != nil {
-			assignFallbackTargets(g)
+		if randomTargets(g) {
+			dealRandomTargets(g, living)
 		} else {
-			linkCircle(g, circle)
+			circle, err := arrangeCircle(g, append([]int(nil), living...))
+			if err != nil && !errors.Is(err, ErrNoValidAssignment) {
+				return err
+			}
+			for _, i := range living {
+				g.Players[i].VictimID = ""
+			}
+			if err != nil {
+				assignFallbackTargets(g)
+			} else {
+				linkCircle(g, circle)
+			}
 		}
 		if err := dealMissions(g, stillPlaying); err != nil {
 			return err

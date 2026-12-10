@@ -43,7 +43,13 @@ func (s *GameService) ReportElimination(ctx context.Context, a models.Access, vi
 			return ErrElimination
 		}
 		for _, existing := range g.Eliminations {
-			if existing.Status == "pending" && (existing.KillerID == a.PlayerID || existing.VictimID == victimID) {
+			if existing.Status != "pending" {
+				continue
+			}
+			// Hunters sharing a random target may all have a report open: refusing
+			// the second would tell them the target is shared. The victim answers
+			// them one at a time, and accepting one cancels the rest.
+			if existing.KillerID == a.PlayerID || (existing.VictimID == victimID && !randomTargets(g)) {
 				return ErrPendingElimination
 			}
 		}
@@ -103,6 +109,10 @@ func transferElimination(g *models.Game, killer, victim *models.Player, now time
 	recordKill(killer)
 	victim.EliminatedAt = &now
 	victim.VictimID, victim.Mission = "", ""
+	if randomTargets(g) {
+		// The killer takes over the mission but gets a random target.
+		killer.VictimID = randomTarget(g, killer, "")
+	}
 	settleAfterTransfer(g, now)
 }
 

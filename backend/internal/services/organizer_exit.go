@@ -75,7 +75,8 @@ func organizerExit(g *models.Game, playerID string, now time.Time, eliminate boo
 			break
 		}
 	}
-	if hunter != nil {
+	// Random target mode: nobody inherits, settleAfterTransfer re-targets them all.
+	if hunter != nil && !randomTargets(g) {
 		hunter.VictimID, hunter.Mission = leaver.VictimID, leaver.Mission
 	}
 	if eliminate {

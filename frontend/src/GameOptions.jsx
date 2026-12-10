@@ -4,6 +4,25 @@ import "./GameOptions.css";
 // Optional game settings. The start modal shows them in a collapsed "Game
 // options" section; the organizer's in-game controls reuse the same fields.
 
+// ---- Targets (#174) ----
+
+export function TargetFields({ value, onChange, disabled }) {
+  const option = (mode, name, text) => (
+    <label className="option-check">
+      <input type="radio" name="target-mode" value={mode} checked={value === mode} disabled={disabled}
+        onChange={() => onChange(mode)} />
+      <span>{name} <span className="muted">{text}</span></span>
+    </label>
+  );
+  return (
+    <fieldset className="option" role="radiogroup">
+      <legend>Targets</legend>
+      {option("circle", "Circle:", "everyone hunts one player and is hunted by one player.")}
+      {option("random", "Random:", "several players can hunt the same person, and some may not be hunted at all.")}
+    </fieldset>
+  );
+}
+
 // ---- Dark live board (#173) ----
 
 export const MIN_ALIVE = 2; // the server's lowest threshold

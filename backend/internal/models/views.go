@@ -93,8 +93,9 @@ type GameView struct {
 	Blackout *BlackoutView `json:"blackout,omitempty"`
 
 	// Organizer only. Players and participants never receive team setup.
-	Mode  string          `json:"mode,omitempty"`
-	Teams []TeamSetupView `json:"teams,omitempty"`
+	Mode       string          `json:"mode,omitempty"`
+	TargetMode TargetMode      `json:"targetMode,omitempty"`
+	Teams      []TeamSetupView `json:"teams,omitempty"`
 }
 
 type Admission struct {
