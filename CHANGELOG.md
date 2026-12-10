@@ -18,7 +18,7 @@ Notable changes and the reasoning behind them. Format loosely follows
   public board gains `dark` (`null` while lit). The UI is #173.
 - Standalone 3D revolver scene for the Russian roulette show (#179, part of #171):
   `<RevolverScene phase target onPhaseEnd />` in `frontend/src/roulette/`, built with three.js
-  (a double-action revolver in dark steel with a walnut grip and lime accents). Phases: an 8 s intro (cylinder swings out, every chamber
+  (modelled on a S&W Model 29 .44 Magnum: blued steel, wood target grips, lime accents). Phases: an 8 s intro (cylinder swings out, every chamber
   emptied, one round loaded, cylinder closes), aim (spinning cylinder and the target's photo,
   name or initials, or an anonymous silhouette; holds as long as the parent wants), click and
   bang (muzzle flash, recoil, target marked). three.js is a lazily loaded chunk, so the main
