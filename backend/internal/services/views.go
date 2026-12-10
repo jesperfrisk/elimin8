@@ -25,6 +25,10 @@ func View(g *models.Game, a models.Access) models.GameView {
 		if g.Mode != "" {
 			v.Mode = string(g.Mode)
 		}
+		v.TargetMode = models.TargetsCircle
+		if g.TargetMode != "" {
+			v.TargetMode = g.TargetMode
+		}
 		if g.Mode == models.ModeTeam {
 			v.Teams = setupViews(g)
 		}

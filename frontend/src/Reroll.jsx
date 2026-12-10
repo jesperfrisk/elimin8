@@ -42,7 +42,7 @@ export function useReroll({ game, access, action }) {
   }
 
   function rerollPlayer(p) {
-    const others = sharesVictims(players) ? "" : "; a few other players get new targets";
+    const others = game.targetMode === "random" || sharesVictims(players) ? "" : "; a few other players get new targets";
     send(
       `/api/games/${game.id}/players/${p.id}/reroll`,
       `${p.name} gets a new target and mission${others}. Continue?`,

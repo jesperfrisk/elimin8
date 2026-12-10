@@ -36,17 +36,7 @@ func lobbyOrganizer(g *models.Game, a models.Access) error {
 }
 
 func (s *GameService) SetMode(ctx context.Context, a models.Access, mode models.GameMode) error {
-	if mode != models.ModeIndividual && mode != models.ModeTeam {
-		return ErrInvalid
-	}
-	_, err := s.mutate(ctx, a.GameID, func(g *models.Game) error {
-		if err := lobbyOrganizer(g, a); err != nil {
-			return err
-		}
-		g.Mode = mode
-		return nil
-	})
-	return err
+	return s.SetSettings(ctx, a, &mode, nil)
 }
 
 // SetTeams replaces all teams and memberships. Players omitted from every team

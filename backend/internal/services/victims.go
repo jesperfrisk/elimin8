@@ -130,6 +130,13 @@ func assignVictims(g *models.Game) error {
 	if len(participants) < 2 {
 		return ErrTooFewPlayers
 	}
+	if randomTargets(g) {
+		for i := range g.Players {
+			g.Players[i].VictimID = ""
+		}
+		dealRandomTargets(g, participants)
+		return nil
+	}
 	circle, err := arrangeCircle(g, participants)
 	if err != nil {
 		return err

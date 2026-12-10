@@ -275,3 +275,20 @@ test("organizer darkens, lights and changes the settings during the game", async
     { path: "/blackout", body: { aliveThreshold: 2, style: "black" } },
   ]);
 });
+
+// #174, here for the stubbed organizer: the other choice under Game options.
+test("start modal: random targets are saved before the start", async ({ page }) => {
+  const state = await openOrganizer(page);
+  await page.getByRole("button", { name: /^Start game/ }).click();
+  const modal = page.getByRole("dialog", { name: "Start game" });
+  await modal.getByRole("button", { name: "Individual", exact: true }).click();
+  await modal.getByText("Game options").click();
+  await expect(modal.getByLabel(/^Circle/)).toBeChecked();
+  await modal.getByLabel(/^Random/).check();
+  await modal.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  expect(state.calls).toEqual([
+    { path: "/settings", body: { targetMode: "random" } },
+    { path: "/start", body: null },
+  ]);
+});

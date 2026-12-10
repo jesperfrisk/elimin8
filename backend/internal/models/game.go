@@ -29,6 +29,9 @@ type Game struct {
 	EndReason string      `bson:"endReason,omitempty"`
 	Result    *GameResult `bson:"result,omitempty"`
 
+	// How targets are dealt; empty means the circle.
+	TargetMode TargetMode `bson:"targetMode,omitempty"`
+
 	// Dark live board setting; nil on games that never used it.
 	Blackout *Blackout `bson:"blackout,omitempty"`
 
