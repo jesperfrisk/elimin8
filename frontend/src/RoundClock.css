@@ -1,0 +1,68 @@
+/* Round countdown (#176): distinct from the game's "Time left". */
+
+.round-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.3rem 0;
+}
+.round-clock span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.round-clock strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.15rem;
+}
+.hunt-header .round-clock {
+  justify-content: center;
+}
+
+/* The lit board's header, beside "Time left". */
+.board-round strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dark board: one quiet line under the numbers or the clock, so it stays dark.
+   Selectors start at .board-dark to beat the big clock styles in BoardDark.css. */
+.board-dark .dark-round {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0;
+  font-size: clamp(0.9rem, 1.6vw, 1.5rem);
+  color: rgba(238, 241, 233, 0.55);
+}
+.board-dark .dark-round span {
+  font-size: inherit;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: inherit;
+}
+.board-dark .dark-round strong {
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.board-main.board-dark.counts {
+  position: relative;
+}
+.board-dark.counts .dark-round {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5%;
+}
+.board-dark.black .dark-clock .dark-round {
+  margin-top: 0.8rem;
+}
+
+.round-options .option-check {
+  margin: 0.2rem 0;
+}

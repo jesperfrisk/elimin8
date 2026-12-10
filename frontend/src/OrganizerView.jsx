@@ -8,6 +8,7 @@ import { RosterPhotoControls } from "./PhotoUpload";
 import { StartGameModal } from "./StartGameModal";
 import { LobbyInvite } from "./LobbyInvite";
 import { BlackoutControl } from "./BlackoutControl";
+import { RoundControl } from "./RoundSettings";
 import { canReroll, RerollError, useReroll } from "./Reroll";
 
 export function OrganizerView({ game, access, run, busy, action, refresh }) {
@@ -120,6 +121,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           </div>
         </div>
       )}
+      <RoundControl game={game} access={access} action={action} busy={busy} />
       <BlackoutControl game={game} access={access} action={action} busy={busy} />
       <RerollError error={reroll.error} onDismiss={reroll.clearError} />
       <div>

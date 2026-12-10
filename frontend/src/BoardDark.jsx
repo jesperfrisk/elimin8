@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { formatRemaining, useCountdown } from "./Timer";
+import { DarkRound } from "./RoundClock";
 import "./BoardDark.css";
 
 // The dark live board (#173). It never shows a name, a photo or who is alive;
@@ -76,6 +77,7 @@ export function BoardDark({ board }) {
             <span>out</span>
           </div>
         </div>
+        <DarkRound round={board.round} />
       </main>
     );
   }
@@ -85,6 +87,7 @@ export function BoardDark({ board }) {
       <Eyes />
       <div className="dark-clock">
         {timer?.endsAt && timer.remainingSeconds != null ? <TimeLeft timer={timer} /> : <TimeOfDay />}
+        <DarkRound round={board.round} />
       </div>
     </main>
   );
