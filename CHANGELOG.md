@@ -7,6 +7,16 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Standalone 3D revolver scene for the Russian roulette show (#179, part of #171):
+  `<RevolverScene phase target onPhaseEnd />` in `frontend/src/roulette/`, built with three.js
+  (dark steel with lime accents). Phases: an 8 s intro (cylinder swings out, every chamber
+  emptied, one round loaded, cylinder closes), aim (spinning cylinder and the target's photo,
+  name or initials, or an anonymous silhouette; holds as long as the parent wants), click and
+  bang (muzzle flash, recoil, target marked). three.js is a lazily loaded chunk, so the main
+  bundle only grows by the small wrapper and 2D fallback. A 2D fallback plays the same phases
+  without WebGL, reduced-motion users get no flash, recoil or spinning, and GPU resources are
+  released on unmount. A dev-only preview page at `#/dev/revolver` (not in production builds)
+  steps through the phases. The scene is not wired into any game screen yet (#178, #180).
 - Roadmap section for the endgame and game modes (#171): dark live board, random targets,
   rounds with automatic reshuffles, and Russian roulette. Planning only; nothing ships yet.
 - Organizer can remove or eliminate a player during an active game (#167, part 2 of 2 after

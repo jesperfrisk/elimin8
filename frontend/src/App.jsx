@@ -11,6 +11,12 @@ import { GamePage } from "./GamePage";
 import { RemovedNotice } from "./RemovedNotice";
 import { Board } from "./Board";
 
+// Only in `npm run dev`: import.meta.env.DEV is false in a production build, so this
+// folds to null and the preview (and its chunk) never ships.
+const RevolverPreview = import.meta.env.DEV
+  ? React.lazy(() => import("./roulette/RevolverPreview").then((m) => ({ default: m.RevolverPreview })))
+  : null;
+
 function useRoute() {
   const [route, setRoute] = useState(location.hash.slice(1) || "/");
   useEffect(() => {
@@ -138,6 +144,14 @@ export function App() {
   ];
   // The public live board is full-screen and needs no login or app chrome.
   if (role === "board" && gameId) return <Board key={gameId} gameId={gameId} />;
+  // Dev-only revolver preview: not linked anywhere, and compiled out of production builds.
+  if (RevolverPreview && route === "/dev/revolver") {
+    return (
+      <React.Suspense fallback={null}>
+        <RevolverPreview />
+      </React.Suspense>
+    );
+  }
   return (
     <>
       <header className="topbar">
