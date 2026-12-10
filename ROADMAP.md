@@ -144,7 +144,7 @@ Playtest fixes round 2 (#142):
 
 Endgame and game modes (#171):
 
-- [ ] Dark live board: goes dark at X players alive or by the organizer's button, showing only alive/out numbers or nothing but an animation and the clock; hidden in the API too (backend #172 shipped, UI #173 pending).
+- [x] Dark live board: goes dark at X players alive or by the organizer's button, showing only alive/out numbers or nothing but an animation and the clock; hidden in the API too (backend #172, UI #173).
 - [ ] Random target mode: several hunters may share a target, and a hunter whose target dies gets a new random one (#174).
 - [ ] Rounds: a repeating clock that automatically reshuffles targets and/or missions (backend #175, UI #176).
 - [ ] Russian roulette at round end: players without a confirmed elimination in the round each have a 1/6 chance of dying, one at a time (backend #177, settings and phones #178, 3D revolver #179, live board show #180).

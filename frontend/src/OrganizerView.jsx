@@ -7,6 +7,7 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { RosterPhotoControls } from "./PhotoUpload";
 import { StartGameModal } from "./StartGameModal";
 import { LobbyInvite } from "./LobbyInvite";
+import { BlackoutControl } from "./BlackoutControl";
 import { canReroll, RerollError, useReroll } from "./Reroll";
 
 export function OrganizerView({ game, access, run, busy, action, refresh }) {
@@ -119,6 +120,7 @@ export function OrganizerView({ game, access, run, busy, action, refresh }) {
           </div>
         </div>
       )}
+      <BlackoutControl game={game} access={access} action={action} busy={busy} />
       <RerollError error={reroll.error} onDismiss={reroll.clearError} />
       <div>
         <section className="panel roster" aria-label="Player roster">

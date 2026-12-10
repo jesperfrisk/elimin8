@@ -7,6 +7,10 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Dark live board, UI (#173): **Game options** in the Start game modal can darken the board when
+  a chosen number of players are left, showing numbers only or nothing but eyes in the dark and
+  a clock. The organizer can darken or light the board and change the settings during the game.
+  Going dark plays a "Lights out" moment with its own sound.
 - Dark live board, backend (#172): the organizer can have the board go dark when X players are
   left alive (`PUT /api/games/{id}/blackout`) or by hand (`POST /api/games/{id}/blackout/state`),
   showing only alive/out numbers (`counts`) or nothing but the clock (`black`). While dark,

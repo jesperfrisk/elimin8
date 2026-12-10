@@ -7,8 +7,10 @@ export const MOMENT_SNAP_MS = 350; // 8th onwards
 export const MOMENT_MIN_MS = 60; // once the burst budget is spent
 export const WITHDRAW_MS = 700; // quieter, shorter, no sound
 export const FINALE_MS = 2200;
+export const LIGHTS_OUT_MS = 3000; // the board goes dark
+export const DARK_OUT_MS = 900; // the alive number drops on a dark board
 export const BURST_BUDGET_MS = 11000;
-export const REDUCED_MS = { eliminated: 600, withdrawn: 400, finale: 800 };
+export const REDUCED_MS = { eliminated: 600, withdrawn: 400, finale: 800, "lights-out": 1500, "dark-out": 300 };
 
 /**
  * Players who left the game between two board snapshots: an active player who
@@ -28,6 +30,27 @@ export function diffNewlyOut(previous, next) {
 }
 
 /**
+ * The moments between two snapshots of a live board, in playing order. A dark
+ * board (`dark` is set) names nobody, so players vanishing or reappearing when
+ * it goes dark or lights up never produce one: going dark is its own moment
+ * (carrying the last lit board, which it plays over), and on a dark board that
+ * shows numbers a falling alive count is one anonymous moment.
+ */
+export function boardMoments(previous, next) {
+  if (!previous) return [];
+  const items = [];
+  if (previous.dark && next.dark) {
+    if (previous.activeCount > next.activeCount) items.push({ id: "dark-out", kind: "dark-out" });
+  } else if (next.dark) {
+    if (previous.status === "active") items.push({ id: "lights-out", kind: "lights-out", board: previous });
+  } else if (!previous.dark) {
+    items.push(...diffNewlyOut(previous.players, next.players));
+  }
+  if (previous.status === "active" && next.status === "ended") items.push({ id: "finale", kind: "finale" });
+  return items;
+}
+
+/**
  * How long the next moment plays. `run` describes the burst so far: how many
  * eliminations have played and how much planned time they used. Eliminations
  * arriving one at a time always get the full moment; in a burst they speed up
@@ -38,6 +61,8 @@ export function momentDuration(kind, run, reduced = false) {
   if (reduced) return REDUCED_MS[kind] ?? REDUCED_MS.eliminated;
   if (kind === "withdrawn") return WITHDRAW_MS;
   if (kind === "finale") return FINALE_MS;
+  if (kind === "lights-out") return LIGHTS_OUT_MS;
+  if (kind === "dark-out") return DARK_OUT_MS;
   const base = run.eliminations < 3 ? MOMENT_FULL_MS : run.eliminations < 7 ? MOMENT_HALF_MS : MOMENT_SNAP_MS;
   return run.elapsed + base > BURST_BUDGET_MS ? MOMENT_MIN_MS : base;
 }
