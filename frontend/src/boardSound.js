@@ -80,6 +80,15 @@ export const synth = {
       tone(ctx, master, { type: "triangle", from: hz, start: t + i * 0.09, end: t + i * 0.09 + 0.9, peak: 0.2, attack: 0.02 }),
     );
   },
+  // The board goes dark: a dull thud and a drone sinking away, about 1.8 seconds.
+  lightsOut(ctx) {
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.9, t);
+    master.connect(ctx.destination);
+    tone(ctx, master, { type: "sine", from: 120, to: 38, start: t, end: t + 0.5, peak: 0.6 });
+    tone(ctx, master, { type: "triangle", from: 72, to: 30, start: t + 0.1, end: t + 1.8, peak: 0.4, attack: 0.25 });
+  },
   // A soft blip so whoever taps the gate can tell the sound works.
   enable(ctx) {
     const t = ctx.currentTime;
