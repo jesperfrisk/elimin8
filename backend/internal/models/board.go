@@ -15,10 +15,13 @@ type BoardView struct {
 	Dark *BlackoutStyle `json:"dark"`
 	// ActiveCount is absent only on a "black" board; OutCount (eliminated and
 	// withdrawn) is present only on a "counts" board.
-	ActiveCount *int          `json:"activeCount,omitempty"`
-	OutCount    *int          `json:"outCount,omitempty"`
-	Timer       *BoardTimer   `json:"timer"`
-	Players     []BoardPlayer `json:"players"`
+	ActiveCount *int        `json:"activeCount,omitempty"`
+	OutCount    *int        `json:"outCount,omitempty"`
+	Timer       *BoardTimer `json:"timer"`
+	// Round is the running round, null when there is none. Only its number and
+	// deadline are public: never what the end of the round will do.
+	Round   *RoundView    `json:"round"`
+	Players []BoardPlayer `json:"players"`
 }
 
 type BoardPlayer struct {

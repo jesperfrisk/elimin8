@@ -1,6 +1,8 @@
 package services
 
 import (
+	"time"
+
 	"github.com/jesperfrisk/elimin8/backend/internal/models"
 )
 
@@ -15,12 +17,14 @@ func View(g *models.Game, a models.Access) models.GameView {
 	}
 	v.Winner = winnerView(g)
 	timerView(&v, g)
+	v.Round = roundView(g, time.Now())
 	dark := BoardDark(g)
 	if a.PlayerID != "" {
 		v.BoardDark = &dark
 	}
 	if a.PlayerID == "" {
 		v.Blackout = blackoutView(g)
+		v.Rounds = roundsView(g)
 		v.Mode = string(models.ModeIndividual)
 		if g.Mode != "" {
 			v.Mode = string(g.Mode)

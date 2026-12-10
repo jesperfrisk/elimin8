@@ -319,21 +319,8 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 			return ErrRerollImpossible
 		}
 		now := s.now()
-		if randomTargets(g) {
-			dealRandomTargets(g, living)
-		} else {
-			circle, err := arrangeCircle(g, append([]int(nil), living...))
-			if err != nil && !errors.Is(err, ErrNoValidAssignment) {
-				return err
-			}
-			for _, i := range living {
-				g.Players[i].VictimID = ""
-			}
-			if err != nil {
-				assignFallbackTargets(g)
-			} else {
-				linkCircle(g, circle)
-			}
+		if err := redealTargets(g, living, 1); err != nil {
+			return err
 		}
 		if err := dealMissions(g, stillPlaying); err != nil {
 			return err
@@ -345,4 +332,54 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 		return nil
 	})
 	return err
+}
+
+// redealTargets re-deals the target of every given living player (indexes into
+// g.Players), following the game's target mode and team rules: a new random
+// target each in random mode, otherwise a team-safe circle, with the same
+// fallback as elimination repair when no safe circle exists. With tries > 1
+// several circles are dealt and the one where the fewest players keep their
+// current target wins, so a re-deal avoids the current target wherever it can.
+func redealTargets(g *models.Game, living []int, tries int) error {
+	if randomTargets(g) {
+		dealRandomTargets(g, living) // already avoids the current target where it can
+		return nil
+	}
+	current := make(map[int]string, len(living))
+	for _, i := range living {
+		current[i] = g.Players[i].VictimID
+	}
+	var best map[int]string
+	bestKept := len(living) + 1
+	for try := 0; try < tries; try++ {
+		circle, err := arrangeCircle(g, append([]int(nil), living...))
+		if err != nil && !errors.Is(err, ErrNoValidAssignment) {
+			return err
+		}
+		for _, i := range living {
+			g.Players[i].VictimID = ""
+		}
+		if err != nil {
+			assignFallbackTargets(g)
+		} else {
+			linkCircle(g, circle)
+		}
+		kept, dealt := 0, make(map[int]string, len(living))
+		for _, i := range living {
+			dealt[i] = g.Players[i].VictimID
+			if dealt[i] == current[i] {
+				kept++
+			}
+		}
+		if kept < bestKept {
+			best, bestKept = dealt, kept
+		}
+		if kept == 0 || errors.Is(err, ErrNoValidAssignment) {
+			break // nothing better to find, or the fallback deal is not random
+		}
+	}
+	for _, i := range living {
+		g.Players[i].VictimID = best[i]
+	}
+	return nil
 }
