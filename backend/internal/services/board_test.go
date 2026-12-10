@@ -48,7 +48,7 @@ func TestBoardExactKeysAndNoSecretsInEveryGameState(t *testing.T) {
 				{ID: "2", Name: "Cy", Included: true, WithdrawnAt: &now},
 			}}
 		v := services.BuildBoard(g, now)
-		if !reflect.DeepEqual(boardKeys(t, v), []string{"activeCount", "gameId", "name", "players", "status", "timer"}) {
+		if !reflect.DeepEqual(boardKeys(t, v), []string{"activeCount", "dark", "gameId", "name", "players", "status", "timer"}) {
 			t.Fatalf("%s: unexpected keys %v", status, boardKeys(t, v))
 		}
 		data, _ := json.Marshal(v)
@@ -86,8 +86,8 @@ func TestBoardExactKeysAndNoSecretsInEveryGameState(t *testing.T) {
 			t.Fatalf("lobby lists players: %v", v.Players)
 		}
 		if status != "lobby" {
-			if len(v.Players) != 3 || v.ActiveCount != 1 {
-				t.Fatalf("%s: players=%d active=%d", status, len(v.Players), v.ActiveCount)
+			if len(v.Players) != 3 || *v.ActiveCount != 1 {
+				t.Fatalf("%s: players=%d active=%d", status, len(v.Players), *v.ActiveCount)
 			}
 			if v.Players[1].Status != "eliminated" || v.Players[2].Status != "withdrawn" {
 				t.Fatalf("%s: statuses %+v", status, v.Players)

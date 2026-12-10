@@ -7,6 +7,11 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Dark live board, backend (#172): the organizer can have the board go dark when X players are
+  left alive (`PUT /api/games/{id}/blackout`) or by hand (`POST /api/games/{id}/blackout/state`),
+  showing only alive/out numbers (`counts`) or nothing but the clock (`black`). While dark,
+  neither the public board nor any player's response says who is alive. Off by default. The
+  public board gains `dark` (`null` while lit). The UI is #173.
 - Roadmap section for the endgame and game modes (#171): dark live board, random targets,
   rounds with automatic reshuffles, and Russian roulette. Planning only; nothing ships yet.
 - Organizer can remove or eliminate a player during an active game (#167, part 2 of 2 after

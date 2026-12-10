@@ -15,7 +15,12 @@ func View(g *models.Game, a models.Access) models.GameView {
 	}
 	v.Winner = winnerView(g)
 	timerView(&v, g)
+	dark := BoardDark(g)
+	if a.PlayerID != "" {
+		v.BoardDark = &dark
+	}
 	if a.PlayerID == "" {
+		v.Blackout = blackoutView(g)
 		v.Mode = string(models.ModeIndividual)
 		if g.Mode != "" {
 			v.Mode = string(g.Mode)
@@ -48,7 +53,12 @@ func View(g *models.Game, a models.Access) models.GameView {
 		pv.PhotoURL = PhotoURL(g.ID, p.PhotoID)
 		if g.Status != "lobby" && p.Included {
 			pv.Status = PlayerStatus(p)
-			v.Participants = append(v.Participants, models.ParticipantView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, Status: pv.Status, EliminatedAt: p.EliminatedAt})
+			shared := models.ParticipantView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, Status: pv.Status, EliminatedAt: p.EliminatedAt}
+			if dark && a.PlayerID != "" {
+				// Dark board: names only (to name claims), never who is alive.
+				shared.Status, shared.EliminatedAt = "", nil
+			}
+			v.Participants = append(v.Participants, shared)
 		}
 		if g.Status != "lobby" && stillPlaying(&p) {
 			pv.Mission = p.Mission

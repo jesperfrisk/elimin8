@@ -29,6 +29,9 @@ type Game struct {
 	EndReason string      `bson:"endReason,omitempty"`
 	Result    *GameResult `bson:"result,omitempty"`
 
+	// Dark live board setting; nil on games that never used it.
+	Blackout *Blackout `bson:"blackout,omitempty"`
+
 	// Unconfirmed withdrawal requests (see withdrawals.go); never exposed in a view.
 	Withdrawals []Withdrawal `bson:"withdrawals,omitempty"`
 }

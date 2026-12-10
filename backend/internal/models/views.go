@@ -4,11 +4,13 @@ import "time"
 
 // ParticipantView is safe to share with other players: no private assignments.
 type ParticipantView struct {
-	ID           string     `json:"id"`
-	Name         string     `json:"name"`
-	FirstName    string     `json:"firstName"`
-	LastName     string     `json:"lastName"`
-	Status       string     `json:"status"` // active | eliminated | withdrawn
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	// active | eliminated | withdrawn. Absent, like EliminatedAt, in players'
+	// views while the live board is dark.
+	Status       string     `json:"status,omitempty"`
 	EliminatedAt *time.Time `json:"eliminatedAt,omitempty"`
 }
 
@@ -82,6 +84,13 @@ type GameView struct {
 	EndsAt           *time.Time `json:"endsAt"`
 	RemainingSeconds *int64     `json:"remainingSeconds"`
 	EndReason        *string    `json:"endReason"`
+
+	// BoardDark is sent to players only: the live board is dark and the
+	// participants carry no status.
+	BoardDark *bool `json:"boardDark,omitempty"`
+
+	// Organizer only.
+	Blackout *BlackoutView `json:"blackout,omitempty"`
 
 	// Organizer only. Players and participants never receive team setup.
 	Mode  string          `json:"mode,omitempty"`
