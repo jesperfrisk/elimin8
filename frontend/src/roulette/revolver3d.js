@@ -119,12 +119,12 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   frameShape.lineTo(1.3, 0.02);
   frameShape.quadraticCurveTo(1.3, -0.52, 0.86, -0.6);
   frameShape.lineTo(-0.12, -0.64); // under the cylinder to the trigger guard
-  frameShape.quadraticCurveTo(-0.46, -0.68, -0.56, -1.0); // front strap of the grip
-  frameShape.quadraticCurveTo(-0.7, -1.85, -0.86, -2.32);
-  frameShape.quadraticCurveTo(-0.96, -2.6, -1.26, -2.56); // butt
-  frameShape.quadraticCurveTo(-1.58, -2.5, -1.56, -2.22);
-  frameShape.quadraticCurveTo(-1.46, -1.3, -1.2, -0.55); // back strap
-  frameShape.quadraticCurveTo(-1.04, -0.1, -1.05, 0.32); // the hump behind the hammer
+  frameShape.quadraticCurveTo(-0.4, -0.66, -0.48, -1.0); // front strap of the grip
+  frameShape.quadraticCurveTo(-0.58, -1.6, -0.64, -1.98); // slight waist where the fingers go
+  frameShape.bezierCurveTo(-0.46, -2.25, -0.44, -2.78, -0.94, -2.9); // the rounded knob at the butt
+  frameShape.bezierCurveTo(-1.44, -3.0, -1.86, -2.68, -1.74, -2.2);
+  frameShape.quadraticCurveTo(-1.64, -1.4, -1.32, -0.6); // back strap
+  frameShape.quadraticCurveTo(-1.12, -0.1, -1.08, 0.32); // the hump behind the hammer
   frameShape.quadraticCurveTo(-1.02, 0.72, -0.68, 0.86);
   frameShape.lineTo(1.3, 0.86);
   const cylinderWindow = new Path();
@@ -134,23 +134,26 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   cylinderWindow.lineTo(-0.5, 0.73);
   cylinderWindow.lineTo(-0.5, -0.52);
   frameShape.holes.push(cylinderWindow);
-  add(gun, extrude(frameShape, 0.5), steel);
+  add(gun, extrude(frameShape, 0.58), steel);
 
+  // Thick wooden grip panels that follow the frame down into the knob, so the
+  // handle is much fuller than the frame, like a real service revolver.
   const gripPanel = new Shape();
-  gripPanel.moveTo(-0.62, -0.82);
-  gripPanel.quadraticCurveTo(-0.74, -1.8, -0.88, -2.24);
-  gripPanel.quadraticCurveTo(-0.98, -2.46, -1.25, -2.44);
-  gripPanel.quadraticCurveTo(-1.46, -2.4, -1.45, -2.18);
-  gripPanel.quadraticCurveTo(-1.36, -1.35, -1.12, -0.7);
-  gripPanel.quadraticCurveTo(-0.9, -0.56, -0.62, -0.82);
-  add(gun, extrude(gripPanel, 0.62, 0.05), wood);
+  gripPanel.moveTo(-0.56, -0.9);
+  gripPanel.quadraticCurveTo(-0.66, -1.6, -0.72, -1.98);
+  gripPanel.bezierCurveTo(-0.56, -2.24, -0.56, -2.7, -0.95, -2.8);
+  gripPanel.bezierCurveTo(-1.38, -2.9, -1.76, -2.62, -1.64, -2.2);
+  gripPanel.quadraticCurveTo(-1.54, -1.4, -1.24, -0.72);
+  gripPanel.quadraticCurveTo(-0.92, -0.6, -0.56, -0.9);
+  add(gun, extrude(gripPanel, 0.8, 0.09), wood);
+  const GRIP_FACE = 0.4 + 0.09; // half the panel depth plus its bevel
   for (const side of [1, -1]) {
     // a lime medallion in each grip panel, and the side-plate screws
-    add(gun, new CylinderGeometry(0.09, 0.09, 0.02, 20).rotateX(Math.PI / 2), lime, -1.06, -1.25, side * 0.365);
-    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, -0.72, -0.25, side * 0.285);
-    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, 1.08, -0.3, side * 0.285);
+    add(gun, new CylinderGeometry(0.1, 0.1, 0.02, 20).rotateX(Math.PI / 2), lime, -1.12, -1.4, side * (GRIP_FACE + 0.005));
+    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, -0.72, -0.25, side * 0.325);
+    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, 1.08, -0.3, side * 0.325);
   }
-  add(gun, new BoxGeometry(0.2, 0.12, 0.08), dark, -0.66, 0.3, 0.28); // cylinder release latch
+  add(gun, new BoxGeometry(0.2, 0.12, 0.08), dark, -0.66, 0.3, 0.32); // cylinder release latch
 
   // Barrel, ventilated-looking rib, full-length underlug with the ejector rod housing.
   const BARREL_END = 4.3;
@@ -316,7 +319,7 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
     const introPos = new Vector3(-3.4, 2.2, 4.4).multiplyScalar(introScale);
     const aimPos = new Vector3(3.4, 1.8, Math.max(11, fit(7.2)));
     camera.position.copy(introPos).lerp(aimPos, blend);
-    lookAt.set(0.3, 0.2, 0.2).lerp(tmpWorld.set(3.4, 0.7, 0), blend);
+    lookAt.set(0.3, 0.2, 0.2).lerp(tmpWorld.set(3.4, 0.35, 0), blend);
     camera.lookAt(lookAt);
   }
 
