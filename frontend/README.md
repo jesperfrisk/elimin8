@@ -52,6 +52,7 @@ make frontend-build
 | `rememberedGames.js`, `PlayerGateway.jsx` | Remembered player games: non-secret saved metadata, the session exchange and revoke calls, renewal timing, and the screen that restores a game or asks for the code |
 | `PlayerAvatar.jsx`, `PhotoUpload.jsx`, `photoImage.js`, `photo.css` | A player's picture (photo with initials fallback), the photo upload panel and roster controls, and on-device photo shrinking |
 | `BoardDark.jsx`, `GameOptions.jsx`, `BlackoutControl.jsx` (+ css) | The dark live board, the start modal's collapsed game options, and the organizer's in-game dark board controls |
+| `roulette/` (`RevolverScene.jsx`, `revolver3d.js`, `RevolverFallback.jsx`, `revolverTiming.js`, `targetCard.js`, `webgl.js`, `roulette.css`, `RevolverPreview.jsx`) | Standalone revolver scene for the Russian roulette show (#179): `<RevolverScene phase="intro\|aim\|click\|bang" target={{id,name,photoUrl}\|null} onPhaseEnd={fn} />`. three.js is loaded lazily (`revolver3d.js` is the only file that imports it), a 2D fallback plays the same phases when WebGL is missing or lost, `prefers-reduced-motion` drops flash, recoil and spinning, and everything is released on unmount. The scene holds no game logic; durations live in `revolverTiming.js`. `RevolverPreview.jsx` is the dev-only page `#/dev/revolver` (see below) |
 | `boardMotion.js`, `boardSound.js` | The elimination moment: pure timing and diff logic, and the isolated Web Audio tones (replaceable by real audio files) |
 | `api.js`, `useGame.js`, `gameActionError.js` | API client, game state and MQTT hook, error messages |
 
@@ -157,5 +158,16 @@ make frontend-test
 The test stack uses the separate `elimin8-e2e` Compose project and its own database and storage volumes, so it does not raise the login limit on the normal `elimin8` stack. Stop the normal stack first to free its host ports, or override `MONGODB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`, `MONGO_UI_PORT`, `PHOTO_STORAGE_PORT` and `PHOTO_STORAGE_CONSOLE_PORT` (`make e2e-up` runs the host-port preflight first) and set `E2E_BASE_URL` to the test frontend. Stop the test stack with `docker compose -p elimin8-e2e -f compose.yaml -f compose.e2e.yaml down`.
 
 Tests cover real organizer/player browser contexts, mission batches and partial-failure recovery, mission toggles and persistence, joined-only start, MQTT lifecycle updates, assigned-target enforcement, elimination confirmation/decline/transfers, failed-response recovery, final victory, reconnect recovery, topic isolation, code reset, and API permissions. On Windows they use installed Microsoft Edge; elsewhere run `npx playwright install chromium` first. Override the browser with `PLAYWRIGHT_CHANNEL` and the server with `E2E_BASE_URL`. Test games are created in the configured development database and ended after successful checks; existing games are not deleted.
+
+### Revolver scene preview (dev only)
+
+`npm run dev` serves `#/dev/revolver`, a page that steps the revolver scene through its phases (intro, aim, click, bang), with a named, photo or anonymous target, the 2D fallback and a "play on" sequence. It is not linked from the app and `import.meta.env.DEV` compiles it out of production builds. Its Playwright spec needs the Vite dev server rather than the Docker stack (no backend required) and skips itself against a production build:
+
+```sh
+npm run dev -- --port 5199
+E2E_BASE_URL=http://localhost:5199 npx playwright test revolver
+```
+
+Set `REVOLVER_SHOTS=<dir>` to save a screenshot of every phase (3D and 2D).
 
 See the [project README](../README.md) for the complete game rules, the [roadmap](../ROADMAP.md), and the [backend README](../backend/README.md) for the API architecture.
