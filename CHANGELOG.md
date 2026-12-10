@@ -7,6 +7,8 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Roadmap section for the endgame and game modes (#171): dark live board, random targets,
+  rounds with automatic reshuffles, and Russian roulette. Planning only; nothing ships yet.
 - Organizer can remove or eliminate a player during an active game (#167, part 2 of 2 after
   #166), for people who go home and forget to withdraw. Two roster buttons for every living
   player, each with a confirmation ("<name> leaves the game; their hunter gets a new target
