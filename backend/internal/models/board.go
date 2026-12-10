@@ -5,12 +5,18 @@ import "time"
 // BoardView is the unauthenticated live-board payload. It is deliberately
 // minimal: names, ids, a stable display number, status, the active count and
 // the timer. It must never carry missions, targets, hunters, teams, kill
-// counts, killer identities or codes.
+// counts, killer identities or codes. While the board is dark (Dark is set)
+// Players is empty, and style "black" carries no counts either.
 type BoardView struct {
-	GameID      string        `json:"gameId"`
-	Name        string        `json:"name"`
-	Status      string        `json:"status"`
-	ActiveCount int           `json:"activeCount"`
+	GameID string `json:"gameId"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	// Dark is null on a lit board, otherwise the style of the dark one.
+	Dark *BlackoutStyle `json:"dark"`
+	// ActiveCount is absent only on a "black" board; OutCount (eliminated and
+	// withdrawn) is present only on a "counts" board.
+	ActiveCount *int          `json:"activeCount,omitempty"`
+	OutCount    *int          `json:"outCount,omitempty"`
 	Timer       *BoardTimer   `json:"timer"`
 	Players     []BoardPlayer `json:"players"`
 }

@@ -68,12 +68,12 @@ func TestBoardEndpointIsPublicWithSameShapeInEveryState(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		for _, k := range []string{"gameId", "name", "status", "activeCount", "timer", "players"} {
+		for _, k := range []string{"gameId", "name", "status", "dark", "activeCount", "timer", "players"} {
 			if _, ok := body[k]; !ok {
 				t.Fatalf("%s: missing %q in %s", status, k, w.Body)
 			}
 		}
-		if len(body) != 6 {
+		if len(body) != 7 {
 			t.Fatalf("%s: unexpected extra keys: %s", status, w.Body)
 		}
 		for _, secret := range []string{"secret mission", "red", "blue", "hash", "victim", "mission"} {
