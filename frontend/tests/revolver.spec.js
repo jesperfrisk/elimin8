@@ -53,8 +53,23 @@ test("aim holds and spins until the parent changes phase; bang flashes then sett
   await page.waitForTimeout(500);
   const b = await page.evaluate(() => window.__revolver.getState().spinAngle);
   expect(b).not.toBe(a);
-  await phaseButton(page, "bang").click();
-  await expect.poll(() => page.evaluate(() => window.__revolver.getState().flash), { timeout: 1500 }).toBeGreaterThan(0.05);
+  // The flash lasts a fraction of a second, so sample every animation frame in the
+  // page rather than polling from the test, which can step right over it.
+  const peak = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let max = 0;
+        const started = performance.now();
+        const sample = () => {
+          max = Math.max(max, window.__revolver?.getState().flash ?? 0);
+          if (performance.now() - started < 1200) requestAnimationFrame(sample);
+          else resolve(max);
+        };
+        [...document.querySelectorAll("button")].find((b) => b.textContent === "bang").click();
+        requestAnimationFrame(sample);
+      }),
+  );
+  expect(peak).toBeGreaterThan(0.05);
   await expect.poll(() => page.evaluate(() => window.__revolver.getState().flash), { timeout: 3000 }).toBeLessThan(0.01);
 });
 

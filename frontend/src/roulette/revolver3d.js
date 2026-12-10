@@ -1,4 +1,5 @@
 import {
+  ACESFilmicToneMapping,
   AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
@@ -11,7 +12,9 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  PMREMGenerator,
   Path,
   PerspectiveCamera,
   PlaneGeometry,
@@ -25,6 +28,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   CHAMBERS,
   INTRO_END,
@@ -50,6 +54,9 @@ export const stats = { created: 0, disposed: 0, lastDisposed: null };
 if (import.meta.env.DEV && typeof window !== "undefined") window.__revolverStats = stats;
 
 const BARREL_END = 5.3; // muzzle of the 6½" barrel
+const BORE_Y = 0.5; // barrel axis = the top chamber when the cylinder is closed
+const CYLINDER_R = 0.72;
+const CHAMBER_R = 0.4; // distance of each chamber from the cylinder axis
 const CARD_X = 9.7;
 const FOV = 36;
 const HOVER = new Vector3(-3, 1.3, 1.3);
@@ -71,26 +78,35 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 120);
 
-  // ---- lights: soft sky, a cool key, a lime rim and a flash for the shot ----
-  scene.add(new HemisphereLight(0xb9c8bd, 0x0b110e, 1.1));
-  const key = new DirectionalLight(0xffffff, 3.2);
+  // ---- lighting: a soft studio environment for real metal reflections, a key light,
+  // a lime rim, and a flash for the shot ----
+  renderer.toneMapping = ACESFilmicToneMapping;
+  const pmrem = new PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.55;
+  scene.add(new HemisphereLight(0xb9c8bd, 0x0b110e, 0.5));
+  const key = new DirectionalLight(0xffffff, 2.6);
   key.position.set(3, 6, 7);
   scene.add(key);
-  const rim = new DirectionalLight(0xc5f578, 2.4);
+  const rim = new DirectionalLight(0xc5f578, 2.0);
   rim.position.set(-6, 3, -5);
   scene.add(rim);
   const flashLight = new PointLight(0xffa66a, 0, 14, 2);
-  flashLight.position.set(BARREL_END + 0.6, 0.44, 0.5);
+  flashLight.position.set(BARREL_END + 0.6, BORE_Y, 0.5);
   scene.add(flashLight);
 
   // ---- materials ----
-  // Deep blued steel, a case-hardened hammer and trigger, Goncalo Alves wood grips.
-  const steel = mat(new MeshStandardMaterial({ color: 0x48525c, metalness: 0.62, roughness: 0.3 }));
-  const dark = mat(new MeshStandardMaterial({ color: 0x23292e, metalness: 0.4, roughness: 0.5 }));
-  const caseHardened = mat(new MeshStandardMaterial({ color: 0x6b6458, metalness: 0.7, roughness: 0.35 }));
-  const lime = mat(new MeshStandardMaterial({ color: 0xc5f578, emissive: 0xc5f578, emissiveIntensity: 0.75, roughness: 0.45 }));
-  const wood = mat(new MeshStandardMaterial({ color: 0x7a3f22, metalness: 0.05, roughness: 0.5 }));
-  const brass = mat(new MeshStandardMaterial({ color: 0xd8b25f, metalness: 0.8, roughness: 0.32 }));
+  // Deep blued steel, a case-hardened hammer and trigger, lacquered Goncalo Alves grips.
+  const steel = mat(new MeshStandardMaterial({ color: 0x343c45, metalness: 0.9, roughness: 0.27 }));
+  const dark = mat(new MeshStandardMaterial({ color: 0x1b2024, metalness: 0.6, roughness: 0.45 }));
+  const caseHardened = mat(new MeshStandardMaterial({ color: 0x8a7f6c, metalness: 0.9, roughness: 0.3 }));
+  const lime = mat(new MeshStandardMaterial({ color: 0xc5f578, emissive: 0xc5f578, emissiveIntensity: 0.75, roughness: 0.45, toneMapped: false }));
+  const wood = mat(new MeshPhysicalMaterial({ color: 0x5a2a16, roughness: 0.55, clearcoat: 0.7, clearcoatRoughness: 0.18 }));
+  const brass = mat(new MeshStandardMaterial({ color: 0xd8b25f, metalness: 1, roughness: 0.25 }));
   const hole = mat(new MeshBasicMaterial({ color: 0x04070a }));
   const add = (parent, geometry, material, x = 0, y = 0, z = 0) => {
     const mesh = new Mesh(geo(geometry), material);
@@ -100,9 +116,9 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   };
 
   // ---- the revolver; the muzzle points along +x, the side faces +z ----
-  // A double-action revolver in profile: the frame (with its window for the cylinder
-  // and the grip frame) is one extruded outline, the barrel lines up with the top
-  // chamber, the grip has wooden panels. Modelled on a S&W Model 29 (.44 Magnum).
+  // Modelled on a S&W Model 29 (.44 Magnum), a heavy N-frame: the frame (with its
+  // window for the cylinder and the grip frame) is one extruded outline, the barrel
+  // lines up with the top chamber, and thick wooden target grips wrap the grip frame.
   const extrude = (shape, depth, bevel = 0.03) =>
     new ExtrudeGeometry(shape, {
       depth,
@@ -110,92 +126,101 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
       bevelEnabled: true,
       bevelThickness: bevel,
       bevelSize: bevel,
-      bevelSegments: 2,
+      bevelSegments: 3,
     }).translate(0, 0, -depth / 2);
-  const BORE_Y = 0.44; // barrel axis = the top chamber when the cylinder is closed
+  const CYLINDER_Y = BORE_Y - CHAMBER_R; // the cylinder's axis
 
   const gun = new Group();
   scene.add(gun);
 
+  const FRAME_DEPTH = 0.8;
+  const FRAME_BEVEL = 0.05;
+  const FRAME_FACE = FRAME_DEPTH / 2 + FRAME_BEVEL;
   const frameShape = new Shape();
-  frameShape.moveTo(1.3, 0.86); // top of the frame, at the barrel
-  frameShape.lineTo(1.3, 0.02);
-  frameShape.quadraticCurveTo(1.3, -0.52, 0.86, -0.6);
-  frameShape.lineTo(-0.12, -0.64); // under the cylinder to the trigger guard
-  frameShape.quadraticCurveTo(-0.4, -0.66, -0.48, -1.0); // front strap of the grip
-  frameShape.quadraticCurveTo(-0.58, -1.6, -0.64, -1.98); // slight waist where the fingers go
-  frameShape.bezierCurveTo(-0.46, -2.25, -0.44, -2.78, -0.94, -2.9); // the rounded knob at the butt
-  frameShape.bezierCurveTo(-1.44, -3.0, -1.86, -2.68, -1.74, -2.2);
-  frameShape.quadraticCurveTo(-1.64, -1.4, -1.32, -0.6); // back strap
-  frameShape.quadraticCurveTo(-1.12, -0.1, -1.08, 0.32); // the hump behind the hammer
-  frameShape.quadraticCurveTo(-1.02, 0.72, -0.68, 0.86);
-  frameShape.lineTo(1.3, 0.86);
+  frameShape.moveTo(1.36, 1.04); // top strap, at the barrel
+  frameShape.lineTo(1.36, 0.0);
+  frameShape.quadraticCurveTo(1.36, -0.72, 0.9, -0.8);
+  frameShape.lineTo(-0.12, -0.84); // under the cylinder to the trigger guard
+  frameShape.quadraticCurveTo(-0.42, -0.86, -0.5, -1.12); // front strap of the grip
+  frameShape.quadraticCurveTo(-0.6, -1.65, -0.66, -2.02); // slight waist where the fingers go
+  frameShape.bezierCurveTo(-0.46, -2.3, -0.44, -2.84, -0.96, -2.96); // the rounded knob at the butt
+  frameShape.bezierCurveTo(-1.48, -3.06, -1.92, -2.72, -1.8, -2.22);
+  frameShape.quadraticCurveTo(-1.7, -1.4, -1.36, -0.6); // back strap
+  frameShape.quadraticCurveTo(-1.16, -0.1, -1.12, 0.36); // the hump behind the hammer
+  frameShape.quadraticCurveTo(-1.06, 0.86, -0.7, 1.04);
+  frameShape.lineTo(1.36, 1.04);
   const cylinderWindow = new Path();
-  cylinderWindow.moveTo(-0.5, -0.52);
-  cylinderWindow.lineTo(0.9, -0.52);
-  cylinderWindow.lineTo(0.9, 0.73);
-  cylinderWindow.lineTo(-0.5, 0.73);
-  cylinderWindow.lineTo(-0.5, -0.52);
+  const windowBottom = CYLINDER_Y - CYLINDER_R - 0.05;
+  const windowTop = CYLINDER_Y + CYLINDER_R + 0.05;
+  cylinderWindow.moveTo(-0.52, windowBottom);
+  cylinderWindow.lineTo(0.92, windowBottom);
+  cylinderWindow.lineTo(0.92, windowTop);
+  cylinderWindow.lineTo(-0.52, windowTop);
+  cylinderWindow.lineTo(-0.52, windowBottom);
   frameShape.holes.push(cylinderWindow);
-  add(gun, extrude(frameShape, 0.58), steel);
+  add(gun, extrude(frameShape, FRAME_DEPTH, FRAME_BEVEL), steel);
 
-  // Thick wooden grip panels that follow the frame down into the knob, so the
-  // handle is much fuller than the frame, like a real service revolver.
+  // Thick, lacquered wooden target grips that fill the hand and end in a round butt.
   const gripPanel = new Shape();
-  gripPanel.moveTo(-0.56, -0.9);
-  gripPanel.quadraticCurveTo(-0.66, -1.6, -0.72, -1.98);
-  gripPanel.bezierCurveTo(-0.56, -2.24, -0.56, -2.7, -0.95, -2.8);
-  gripPanel.bezierCurveTo(-1.38, -2.9, -1.76, -2.62, -1.64, -2.2);
-  gripPanel.quadraticCurveTo(-1.54, -1.4, -1.24, -0.72);
-  gripPanel.quadraticCurveTo(-0.92, -0.6, -0.56, -0.9);
-  add(gun, extrude(gripPanel, 0.8, 0.09), wood);
-  const GRIP_FACE = 0.4 + 0.09; // half the panel depth plus its bevel
+  gripPanel.moveTo(-0.58, -1.02);
+  gripPanel.quadraticCurveTo(-0.68, -1.65, -0.74, -2.02);
+  gripPanel.bezierCurveTo(-0.58, -2.3, -0.58, -2.76, -0.97, -2.86);
+  gripPanel.bezierCurveTo(-1.42, -2.96, -1.82, -2.66, -1.7, -2.22);
+  gripPanel.quadraticCurveTo(-1.6, -1.4, -1.28, -0.74);
+  gripPanel.quadraticCurveTo(-0.94, -0.66, -0.58, -1.02);
+  const GRIP_DEPTH = 1.1;
+  const GRIP_BEVEL = 0.12;
+  add(gun, extrude(gripPanel, GRIP_DEPTH, GRIP_BEVEL), wood);
+  const GRIP_FACE = GRIP_DEPTH / 2 + GRIP_BEVEL;
   for (const side of [1, -1]) {
-    // a lime medallion in each grip panel, and the side-plate screws
-    add(gun, new CylinderGeometry(0.1, 0.1, 0.02, 20).rotateX(Math.PI / 2), lime, -1.12, -1.4, side * (GRIP_FACE + 0.005));
-    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, -0.72, -0.25, side * 0.325);
-    add(gun, new CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), dark, 1.08, -0.3, side * 0.325);
+    // a lime medallion in each grip, the side-plate screws, the yoke screw
+    add(gun, new CylinderGeometry(0.11, 0.11, 0.02, 24).rotateX(Math.PI / 2), lime, -1.16, -1.45, side * (GRIP_FACE - 0.005));
+    add(gun, new CylinderGeometry(0.045, 0.045, 0.02, 12).rotateX(Math.PI / 2), dark, -0.76, -0.3, side * (FRAME_FACE + 0.005));
+    add(gun, new CylinderGeometry(0.045, 0.045, 0.02, 12).rotateX(Math.PI / 2), dark, 1.12, -0.42, side * (FRAME_FACE + 0.005));
+    add(gun, new CylinderGeometry(0.045, 0.045, 0.02, 12).rotateX(Math.PI / 2), dark, -0.2, -1.0, side * (FRAME_FACE + 0.005));
   }
-  add(gun, new BoxGeometry(0.2, 0.12, 0.08), dark, -0.66, 0.3, 0.32); // cylinder release latch
+  add(gun, new BoxGeometry(0.26, 0.14, 0.08), caseHardened, -0.72, 0.36, FRAME_FACE + 0.02); // cylinder release latch
 
-  // Model 29 style: a long, slim 6½" barrel with a flat rib, and a SHORT ejector-rod
-  // shroud underneath that stops about a third of the way along (not a full lug).
-  const barrelLength = BARREL_END - 1.25;
-  const barrelMid = (BARREL_END + 1.25) / 2;
-  add(gun, new CylinderGeometry(0.2, 0.22, barrelLength, 36).rotateZ(Math.PI / 2), steel, barrelMid, BORE_Y, 0);
-  add(gun, new BoxGeometry(barrelLength, 0.12, 0.16), steel, barrelMid, BORE_Y + 0.21, 0); // flat top rib
-  const SHROUD_END = 2.85;
-  const shroudLength = SHROUD_END - 1.25;
-  const shroudMid = (SHROUD_END + 1.25) / 2;
-  add(gun, new BoxGeometry(shroudLength, 0.26, 0.26), steel, shroudMid, BORE_Y - 0.17, 0); // web under the barrel
-  add(gun, new CylinderGeometry(0.17, 0.17, shroudLength, 28).rotateZ(Math.PI / 2), steel, shroudMid, BORE_Y - 0.3, 0); // shroud
-  add(gun, new SphereGeometry(0.17, 20, 14).scale(1.3, 1, 1), steel, SHROUD_END, BORE_Y - 0.3, 0); // its rounded nose
-  add(gun, new CylinderGeometry(0.05, 0.05, 0.14, 12).rotateZ(Math.PI / 2), dark, SHROUD_END + 0.24, BORE_Y - 0.3, 0); // ejector rod tip
-  add(gun, new CylinderGeometry(0.09, 0.09, 0.02, 20).rotateZ(Math.PI / 2), hole, BARREL_END + 0.005, BORE_Y, 0); // bore
+  // Model 29: a long 6½" barrel with a flat rib on top, and a SHORT ejector-rod shroud
+  // underneath that stops about a third of the way along (not a full-length lug).
+  const barrelLength = BARREL_END - 1.3;
+  const barrelMid = (BARREL_END + 1.3) / 2;
+  add(gun, new CylinderGeometry(0.27, 0.3, barrelLength, 40).rotateZ(Math.PI / 2), steel, barrelMid, BORE_Y, 0);
+  add(gun, new CylinderGeometry(0.35, 0.35, 0.14, 40).rotateZ(Math.PI / 2), steel, 1.43, BORE_Y, 0); // shoulder at the frame
+  add(gun, new BoxGeometry(barrelLength, 0.16, 0.26), steel, barrelMid, BORE_Y + 0.31, 0); // flat top rib
+  const SHROUD_END = 2.95;
+  const shroudLength = SHROUD_END - 1.3;
+  const shroudMid = (SHROUD_END + 1.3) / 2;
+  add(gun, new BoxGeometry(shroudLength, 0.34, 0.34), steel, shroudMid, BORE_Y - 0.22, 0); // web under the barrel
+  add(gun, new CylinderGeometry(0.22, 0.22, shroudLength, 32).rotateZ(Math.PI / 2), steel, shroudMid, BORE_Y - 0.4, 0); // shroud
+  add(gun, new SphereGeometry(0.22, 24, 16).scale(1.3, 1, 1), steel, SHROUD_END, BORE_Y - 0.4, 0); // its rounded nose
+  add(gun, new CylinderGeometry(0.065, 0.065, 0.16, 14).rotateZ(Math.PI / 2), caseHardened, SHROUD_END + 0.32, BORE_Y - 0.4, 0); // ejector rod tip
+  add(gun, new CylinderGeometry(0.13, 0.13, 0.02, 24).rotateZ(Math.PI / 2), hole, BARREL_END + 0.005, BORE_Y, 0); // bore
+  add(gun, new TorusGeometry(0.2, 0.035, 10, 32).rotateY(Math.PI / 2), steel, BARREL_END - 0.01, BORE_Y, 0); // recessed crown
 
-  // Ramp front sight at the muzzle (with a lime insert, where the real one is red) and
-  // the adjustable rear sight block on the top strap.
+  // Ramp front sight at the muzzle (lime insert where the real one is red) and the
+  // adjustable rear sight block on the top strap.
   const ramp = new Shape();
   ramp.moveTo(0, 0);
-  ramp.lineTo(0.62, 0);
-  ramp.lineTo(0.62, 0.26);
-  ramp.quadraticCurveTo(0.5, 0.28, 0.42, 0.24);
-  ramp.quadraticCurveTo(0.2, 0.08, 0, 0.02);
+  ramp.lineTo(0.7, 0);
+  ramp.lineTo(0.7, 0.3);
+  ramp.quadraticCurveTo(0.56, 0.32, 0.46, 0.28);
+  ramp.quadraticCurveTo(0.22, 0.09, 0, 0.02);
   ramp.lineTo(0, 0);
-  add(gun, extrude(ramp, 0.06, 0.01), steel, BARREL_END - 0.66, BORE_Y + 0.26, 0);
-  const sightInsert = add(gun, new BoxGeometry(0.2, 0.07, 0.075), lime, BARREL_END - 0.17, BORE_Y + 0.44, 0);
+  add(gun, extrude(ramp, 0.09, 0.015), steel, BARREL_END - 0.74, BORE_Y + 0.38, 0);
+  const sightInsert = add(gun, new BoxGeometry(0.22, 0.08, 0.11), lime, BARREL_END - 0.2, BORE_Y + 0.6, 0);
   sightInsert.rotation.z = 0.25;
-  add(gun, new BoxGeometry(0.5, 0.1, 0.26), dark, -0.38, 0.91, 0); // rear sight base
-  add(gun, new BoxGeometry(0.14, 0.1, 0.09), dark, -0.2, 1.01, 0.085); // the blade, either side of the notch
-  add(gun, new BoxGeometry(0.14, 0.1, 0.09), dark, -0.2, 1.01, -0.085);
+  add(gun, new BoxGeometry(0.56, 0.12, 0.34), dark, -0.38, 1.15, 0); // rear sight base
+  add(gun, new BoxGeometry(0.16, 0.13, 0.12), dark, -0.18, 1.27, 0.11); // the blade, either side of the notch
+  add(gun, new BoxGeometry(0.16, 0.13, 0.12), dark, -0.18, 1.27, -0.11);
 
   // Round trigger guard and a wide, smooth target trigger.
-  add(gun, new TorusGeometry(0.36, 0.055, 10, 28, Math.PI).rotateZ(Math.PI), steel, 0.1, -0.64, 0);
-  const trigger = add(gun, new TorusGeometry(0.3, 0.05, 8, 16, 1.2), caseHardened, 0.36, -0.8, 0);
+  add(gun, new TorusGeometry(0.4, 0.075, 12, 32, Math.PI).rotateZ(Math.PI), steel, 0.1, -0.84, 0);
+  const trigger = add(gun, new TorusGeometry(0.32, 0.065, 10, 18, 1.2), caseHardened, 0.4, -1.0, 0);
   trigger.rotation.z = Math.PI - 0.6;
-  trigger.scale.z = 2.4;
+  trigger.scale.z = 2.6;
 
-  // Hammer with a spur, pivoting in the rear of the frame.
+  // Wide target hammer, pivoting in the rear of the frame.
   const hammerShape = new Shape();
   hammerShape.moveTo(0.1, -0.12);
   hammerShape.lineTo(0.12, 0.3);
@@ -206,10 +231,11 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   hammerShape.lineTo(-0.12, -0.12);
   hammerShape.lineTo(0.1, -0.12);
   const hammer = new Group();
-  hammer.position.set(-0.82, 0.46, 0);
+  hammer.position.set(-0.88, 0.6, 0);
+  hammer.scale.set(1.2, 1.2, 1.7);
   gun.add(hammer);
   add(hammer, extrude(hammerShape, 0.16, 0.02), caseHardened);
-  add(hammer, new BoxGeometry(0.3, 0.06, 0.36), caseHardened, -0.24, 0.6, 0).rotation.z = -0.12; // wide target spur
+  add(hammer, new BoxGeometry(0.3, 0.06, 0.24), caseHardened, -0.24, 0.6, 0).rotation.z = -0.12; // wide spur
 
   // The cylinder swings out on a crane below it, about an axis parallel to the barrel.
   // Its centre sits one chamber radius below the bore, so the top chamber fires.
@@ -217,31 +243,36 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   crane.position.set(0.2, -0.45, 0);
   gun.add(crane);
   const drum = new Group();
-  drum.position.set(0, BORE_Y - 0.34 + 0.45, 0);
+  drum.position.set(0, CYLINDER_Y + 0.45, 0);
   crane.add(drum);
   const spinner = new Group();
   drum.add(spinner);
-  add(spinner, new CylinderGeometry(0.6, 0.6, 1.1, 48).rotateZ(Math.PI / 2), steel);
-  add(spinner, new CylinderGeometry(0.52, 0.6, 0.1, 48).rotateZ(-Math.PI / 2), steel, 0.6, 0, 0); // front chamfer
-  add(spinner, new CylinderGeometry(0.54, 0.6, 0.06, 48).rotateZ(Math.PI / 2), steel, -0.58, 0, 0); // rear chamfer
+  add(spinner, new CylinderGeometry(CYLINDER_R, CYLINDER_R, 1.1, 64).rotateZ(Math.PI / 2), steel);
+  add(spinner, new CylinderGeometry(CYLINDER_R - 0.1, CYLINDER_R, 0.1, 64).rotateZ(-Math.PI / 2), steel, 0.6, 0, 0); // front chamfer
+  add(spinner, new CylinderGeometry(CYLINDER_R - 0.07, CYLINDER_R, 0.06, 64).rotateZ(Math.PI / 2), steel, -0.58, 0, 0); // rear chamfer
   for (let i = 0; i < CHAMBERS; i += 1) {
-    const angle = ((i + 0.5) * Math.PI * 2) / CHAMBERS; // flutes between the chambers
-    add(spinner, new CapsuleGeometry(0.1, 0.5, 4, 12).rotateZ(Math.PI / 2), hole, 0.05, 0.52 * Math.cos(angle), 0.52 * Math.sin(angle));
+    const flute = ((i + 0.5) * Math.PI * 2) / CHAMBERS; // flutes between the chambers
+    const fluteR = CYLINDER_R - 0.11;
+    add(spinner, new CapsuleGeometry(0.12, 0.5, 4, 14).rotateZ(Math.PI / 2), hole, 0.08, fluteR * Math.cos(flute), fluteR * Math.sin(flute));
+    const notch = (i * Math.PI * 2) / CHAMBERS; // cylinder-stop notches, in line with the chambers
+    const stop = add(spinner, new BoxGeometry(0.14, 0.03, 0.1), hole, -0.32, CYLINDER_R * Math.cos(notch), CYLINDER_R * Math.sin(notch));
+    stop.rotation.x = notch;
   }
+  add(spinner, new CylinderGeometry(0.17, 0.17, 0.04, 6).rotateZ(Math.PI / 2), caseHardened, -0.66, 0, 0); // extractor star
   const chamberLocal = (i) => {
     const angle = (i * Math.PI * 2) / CHAMBERS;
-    return new Vector3(-0.45, 0.34 * Math.cos(angle), 0.34 * Math.sin(angle));
+    return new Vector3(-0.45, CHAMBER_R * Math.cos(angle), CHAMBER_R * Math.sin(angle));
   };
   for (let i = 0; i < CHAMBERS; i += 1) {
     const { y, z } = chamberLocal(i);
-    add(spinner, new CylinderGeometry(0.13, 0.13, 0.03, 20).rotateZ(Math.PI / 2), hole, -0.652, y, z);
-    add(spinner, new CylinderGeometry(0.13, 0.13, 0.03, 20).rotateZ(Math.PI / 2), hole, 0.652, y, z);
-    add(spinner, new TorusGeometry(0.155, 0.018, 8, 24).rotateY(Math.PI / 2), lime, -0.657, y, z);
+    add(spinner, new CylinderGeometry(0.15, 0.15, 0.03, 24).rotateZ(Math.PI / 2), hole, -0.652, y, z);
+    add(spinner, new CylinderGeometry(0.15, 0.15, 0.03, 24).rotateZ(Math.PI / 2), hole, 0.652, y, z);
+    add(spinner, new TorusGeometry(0.175, 0.02, 8, 28).rotateY(Math.PI / 2), lime, -0.657, y, z);
   }
 
   // Rounds live in the scene root so they can fall in world space; their start and
   // end positions are computed from the cylinder, so they follow it as it moves.
-  const roundGeometry = geo(new CapsuleGeometry(0.11, 0.42, 4, 12).rotateZ(Math.PI / 2));
+  const roundGeometry = geo(new CapsuleGeometry(0.13, 0.46, 4, 14).rotateZ(Math.PI / 2));
   const rounds = Array.from({ length: CHAMBERS + 1 }, () => {
     const round = new Mesh(roundGeometry, brass);
     round.visible = false;
@@ -251,9 +282,9 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   const loadedRound = rounds[CHAMBERS];
 
   // ---- muzzle flash ----
-  const flashMaterial = mat(new MeshBasicMaterial({ color: 0xffc178, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }));
-  const flashCone = add(scene, new ConeGeometry(0.5, 1.6, 18).rotateZ(-Math.PI / 2), flashMaterial, BARREL_END + 0.85, 0.44, 0);
-  const flashCore = add(scene, new SphereGeometry(0.5, 16, 12), flashMaterial, BARREL_END + 0.15, 0.44, 0);
+  const flashMaterial = mat(new MeshBasicMaterial({ color: 0xffc178, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const flashCone = add(scene, new ConeGeometry(0.5, 1.6, 18).rotateZ(-Math.PI / 2), flashMaterial, BARREL_END + 0.85, BORE_Y, 0);
+  const flashCore = add(scene, new SphereGeometry(0.5, 16, 12), flashMaterial, BARREL_END + 0.15, BORE_Y, 0);
   flashCone.visible = false;
   flashCore.visible = false;
 
@@ -265,7 +296,7 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
   const cardTexture = track(textures, new CanvasTexture(cardCanvas));
   cardTexture.colorSpace = SRGBColorSpace;
   cardTexture.anisotropy = 4;
-  const cardMaterial = mat(new MeshBasicMaterial({ map: cardTexture, transparent: true }));
+  const cardMaterial = mat(new MeshBasicMaterial({ map: cardTexture, transparent: true, toneMapped: false }));
   const card = add(scene, new PlaneGeometry(2.6, 3.4), cardMaterial, CARD_X, 0.9, 0);
   card.rotation.y = 0.15;
   card.visible = false;
@@ -471,6 +502,8 @@ export function createRevolver(canvas, { reduced = false, onLost } = {}) {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
+      scene.environment = null;
+      environment.dispose();
       const { memory } = renderer.info;
       // three finishes freeing queued textures inside renderer.dispose(), so count afterwards.
       renderer.dispose();

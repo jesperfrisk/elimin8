@@ -41,9 +41,11 @@ export function RevolverPreview() {
     [auto, bangs],
   );
 
+  // Like the game, a new phase goes to the scene that is already running; clicking the
+  // phase that is playing remounts the scene to replay it.
   function show(next) {
+    if (next === phase) setRun((n) => n + 1);
     setPhase(next);
-    setRun((n) => n + 1);
     started.current = performance.now();
   }
 
