@@ -47,7 +47,7 @@ func TestSaveUpdateUnsetsClearedOptionalFields(t *testing.T) {
 	now := time.Now().UTC()
 	full := &models.Game{ID: "g", Revision: 2, Players: []models.Player{}, Missions: []models.LobbyMission{}, Eliminations: []models.Elimination{},
 		StartedAt: &now, EndedAt: &now, WinnerID: "w", WinnerKind: "team", Mode: models.ModeTeam, Teams: []models.Team{{ID: "t", Name: "Red"}},
-		Timer: &models.Timer{DurationMinutes: 45}, EndReason: "timer", Result: &models.GameResult{}, Withdrawals: []models.Withdrawal{{PlayerID: "p"}}, Blackout: &models.Blackout{Style: models.BlackoutCounts}, TargetMode: models.TargetsRandom}
+		Timer: &models.Timer{DurationMinutes: 45}, EndReason: "timer", Result: &models.GameResult{}, Withdrawals: []models.Withdrawal{{PlayerID: "p"}}, Blackout: &models.Blackout{Style: models.BlackoutCounts}, Rounds: &models.Rounds{}, TargetMode: models.TargetsRandom}
 	if got := unsetKeys(t, full); len(got) != 0 {
 		t.Fatalf("a fully populated game should unset nothing, got %v", got)
 	}
@@ -60,7 +60,7 @@ func TestSaveUpdateUnsetsClearedOptionalFields(t *testing.T) {
 	}
 
 	bare := &models.Game{ID: "g", Revision: 1}
-	want := []string{"blackout", "endReason", "endedAt", "mode", "result", "startedAt", "targetMode", "teams", "timer", "winnerId", "winnerKind", "withdrawals"}
+	want := []string{"blackout", "endReason", "endedAt", "mode", "result", "rounds", "startedAt", "targetMode", "teams", "timer", "winnerId", "winnerKind", "withdrawals"}
 	if got := unsetKeys(t, bare); !reflect.DeepEqual(got, want) {
 		t.Fatalf("a bare game must unset every optional field\n got %v\nwant %v", got, want)
 	}
@@ -156,5 +156,58 @@ func TestSaveClearsOptionalFieldsInMongoDB(t *testing.T) {
 	again, _ := repo.Get(ctx, g.ID)
 	if again.Timer == nil || again.Timer.DurationMinutes != 10 {
 		t.Fatalf("timer not re-set: %+v", again.Timer)
+	}
+}
+
+// Real MongoDB (see above): the sweep finds an active game whose round or game
+// timer is due, and nothing else.
+func TestDueTimersFindsRoundsAndTimersInMongoDB(t *testing.T) {
+	uri := os.Getenv("MONGODB_TEST_URI")
+	if uri == "" {
+		t.Skip("MONGODB_TEST_URI not set; skipping real MongoDB due-query test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetServerSelectionTimeout(5 * time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Disconnect(context.Background()) }()
+	db := client.Database(fmt.Sprintf("elimin8_test_%d", time.Now().UnixNano()))
+	defer func() { _ = db.Drop(context.Background()) }()
+	repo := NewGameRepository(db)
+	if err = repo.EnsureIndexes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	past, future := now.Add(-time.Minute), now.Add(time.Hour)
+	ten := 10
+	base := func(id, status string) *models.Game {
+		return &models.Game{ID: id, InvitationCode: id, Status: status, Revision: 1, Players: []models.Player{}, Missions: []models.LobbyMission{}, Eliminations: []models.Elimination{}}
+	}
+	games := map[string]*models.Game{
+		"round-due":  base("round-due", "active"),
+		"timer-due":  base("timer-due", "active"),
+		"both-later": base("both-later", "active"),
+		"none":       base("none", "active"),
+		"ended":      base("ended", "ended"),
+	}
+	games["round-due"].Rounds = &models.Rounds{Minutes: &ten, Number: 1, EndsAt: &past}
+	games["timer-due"].Timer = &models.Timer{DurationMinutes: 5, EndsAt: &past}
+	games["both-later"].Rounds = &models.Rounds{Minutes: &ten, Number: 1, EndsAt: &future}
+	games["both-later"].Timer = &models.Timer{DurationMinutes: 5, EndsAt: &future}
+	games["ended"].Rounds = &models.Rounds{Minutes: &ten, Number: 1, EndsAt: &past}
+	for _, g := range games {
+		if err = repo.Insert(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids, err := repo.DueTimers(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(ids)
+	if want := []string{"round-due", "timer-due"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("due games = %v, want %v", ids, want)
 	}
 }

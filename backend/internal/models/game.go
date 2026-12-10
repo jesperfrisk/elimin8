@@ -35,6 +35,9 @@ type Game struct {
 	// Dark live board setting; nil on games that never used it.
 	Blackout *Blackout `bson:"blackout,omitempty"`
 
+	// Repeating round clock; nil on games that never used it.
+	Rounds *Rounds `bson:"rounds,omitempty"`
+
 	// Unconfirmed withdrawal requests (see withdrawals.go); never exposed in a view.
 	Withdrawals []Withdrawal `bson:"withdrawals,omitempty"`
 }

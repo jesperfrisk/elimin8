@@ -36,6 +36,7 @@ Models, services and controllers are split by domain so feature work mostly owns
 | Withdrawals | `withdrawals.go` | `withdrawals.go` | `withdrawals.go` |
 | Teams, timer | `teams.go`, `timer.go` | same names | same names |
 | Dark live board | `blackout.go` | `blackout.go` | `blackout.go` |
+| Rounds | `rounds.go` | `rounds.go` | `rounds.go` |
 | Results | `results.go` | `results.go` | `results.go` |
 
 Phase 1 state is persisted on `Game` (`Mode`, `Teams`, `Timer`, `EndReason`) and `Player` (`TeamID`, `ConfirmedKills`). Domain structs carry no JSON tags; role-scoped API views explicitly select fields. Team setup is organizer-only, a player sees only their own team, and kill totals appear only in post-game result/recap responses, never in game views for any role.
@@ -95,7 +96,7 @@ MongoDB currently stores three collections:
 - `game_access`: hashed temporary bearer tokens, scoped game/player identity, credential version, and expiry. A TTL index removes expired entries; authorization also checks expiry directly.
 - `player_sessions`: separate hashed remembered-player credentials with game/player identity, credential version, creation time and fixed expiry. An absolute-expiry TTL index cleans them up; application validation enforces expiry even if TTL deletion is delayed. These credentials cannot authenticate bearer or MQTT requests.
 
-**Saving and optional fields.** `GameRepository.Save` is one revision-filtered `updateOne`. Optional top-level `Game` fields use BSON `omitempty`, so a value the service clears (the timer, all teams) is simply absent from the marshaled document, and a bare `$set` would leave the old value stored. `Save` therefore adds a `$unset` for every top-level `Game` field that is absent from the document, in the same atomic update. The list of fields comes from the `Game` struct by reflection, so a new optional field is covered automatically. `_id` and `publishedRevision` are never written or unset by `Save`: the outbox field is only advanced by `Published`. Audit of the optional top-level fields: `startedAt`, `endedAt`, `winnerId`, `winnerKind`, `mode`, `teams`, `timer`, `endReason`, `result`, `blackout` and `withdrawals` are all handled this way. Nested optional fields (for example `Player.TeamID` or `WithdrawnAt`) need nothing extra, because `players` is always written as a whole array and replaces the stored one. No remaining cases.
+**Saving and optional fields.** `GameRepository.Save` is one revision-filtered `updateOne`. Optional top-level `Game` fields use BSON `omitempty`, so a value the service clears (the timer, all teams) is simply absent from the marshaled document, and a bare `$set` would leave the old value stored. `Save` therefore adds a `$unset` for every top-level `Game` field that is absent from the document, in the same atomic update. The list of fields comes from the `Game` struct by reflection, so a new optional field is covered automatically. `_id` and `publishedRevision` are never written or unset by `Save`: the outbox field is only advanced by `Published`. Audit of the optional top-level fields: `startedAt`, `endedAt`, `winnerId`, `winnerKind`, `mode`, `teams`, `timer`, `endReason`, `result`, `blackout`, `rounds` and `withdrawals` are all handled this way. Nested optional fields (for example `Player.TeamID` or `WithdrawnAt`) need nothing extra, because `players` is always written as a whole array and replaces the stored one. No remaining cases.
 
 Run the real-MongoDB persistence test with `MONGODB_TEST_URI=mongodb://localhost:27017 go test ./internal/repositories/...` (it uses a throwaway database and skips when the variable is unset, so `make backend-test` still needs no services).
 
@@ -175,7 +176,8 @@ Game lifecycle, organizer rosters, lobby missions, manual/random teams, team-saf
 | POST | `/api/games/{id}/withdrawals/confirm` | Same player: confirm with `{ "withdrawalToken": "..." }`; returns 204. Marks the player withdrawn (not a kill), their hunter inherits the victim and mission, and the last survivor wins as after an elimination |
 | PUT | `/api/games/{id}/blackout` | Organizer, lobby or active game: `{ "aliveThreshold": n \| null, "style": "counts" \| "black" }`; see Dark live board |
 | POST | `/api/games/{id}/blackout/state` | Organizer, active game: `{ "dark": true \| false }` darkens or lights the board by hand |
-| GET | `/api/board/{gameId}` | **No token.** Public read-only live board: `{ "gameId", "name", "status": "lobby"\|"active"\|"ended", "dark": null \| "counts" \| "black", "activeCount", "timer": { "minutes", "endsAt", "remainingSeconds", "endReason" } \| null, "players": [ { "id", "number", "name", "status": "active"\|"eliminated"\|"withdrawn", "photoUrl"? } ] }`. 404 for unknown ids; same shape in every game state, except while dark (see Dark live board); lobby lists no players. `photoUrl` is the opaque relative photo URL, present only when the player has a photo; it is readable without credentials for included participants, and adding, replacing or removing a photo republishes the board |
+| PUT | `/api/games/{id}/rounds` | Organizer, lobby or active game: `{ "minutes": 1..240 \| null, "reshuffleTargets": bool, "reshuffleMissions": bool }`; see Rounds |
+| GET | `/api/board/{gameId}` | **No token.** Public read-only live board: `{ "gameId", "name", "status": "lobby"\|"active"\|"ended", "dark": null \| "counts" \| "black", "activeCount", "timer": { "minutes", "endsAt", "remainingSeconds", "endReason" } \| null, "round": { "number", "endsAt", "remainingSeconds" } \| null, "players": [ { "id", "number", "name", "status": "active"\|"eliminated"\|"withdrawn", "photoUrl"? } ] }`. 404 for unknown ids; same shape in every game state, except while dark (see Dark live board); lobby lists no players. `photoUrl` is the opaque relative photo URL, present only when the player has a photo; it is readable without credentials for included participants, and adding, replacing or removing a photo republishes the board |
 | GET | `/api/board/{gameId}/recap` | **No token.** Same payload as `GET /api/games/{id}/recap` (`summary`, `leaderboard`, `timeline`, `awards`, `winners`), ended games only: 409 before the game ends, 404 for unknown ids. Shares the board's per-IP rate limit and sends `Cache-Control: no-store`. Never carries killers, missions, targets, codes or team membership (team names appear only as a team game's leaderboard rows) |
 | GET (upgrade) | `/api/mqtt` | MQTT over WebSockets: authenticated, or anonymous read-only for the public board topic |
 
@@ -281,7 +283,7 @@ Service/controller tests need no running database.
 - **Display number:** assigned when the organizer adds a player (`Player.Number`), persisted and never reused (players are never removed). Games created before this existed fall back to the player's roster position, which is equally stable.
 - **Game id entropy:** ids come from `crypto/rand` through `RandomCode`, which uses 5 bits per character. New games use 26 characters (130 bits, `services.GameIDLength`). Earlier games used 24 characters (120 bits) and stay valid with no migration.
 - **Anonymous MQTT:** a client may connect without a username using a client id beginning `board-` (clean session, no will). It may subscribe only to one concrete `boards/{id}/updates` topic: no wildcards, no `games/...` topics. Publishing is always denied. At most 1,024 anonymous clients are connected at once.
-- **Board messages:** `{ "gameId", "type": "board.updated" }`, published (QoS 1) only when the visible board changes (a status, the game status or the timer setup), not on private revisions such as a pending elimination report, so the topic does not leak report timing. Viewers refetch the HTTP endpoint on each message.
+- **Board messages:** `{ "gameId", "type": "board.updated" }`, published (QoS 1) only when the visible board changes (a status, the game status, the timer setup or the round number or deadline), not on private revisions such as a pending elimination report, so the topic does not leak report timing. Viewers refetch the HTTP endpoint on each message.
 - **Abuse control:** the unauthenticated endpoint has its own per-address budget of 240 requests per minute, shared across game ids (so scanning many ids is bounded too) and larger than the 30-per-minute auth limit so several screens behind one address work. Responses are `Cache-Control: no-store`; each request is a single indexed read, so no server-side cache was added.
 
 ### Dark live board
@@ -309,6 +311,27 @@ Browsers fetch their authorized state after subscribing, after reconnecting, and
 The game revision and last published revision form a coalescing outbox stored atomically with state changes. A worker wakes after mutations and retries pending delivery every three seconds. Duplicate notifications and coalesced intermediate revisions are expected. MongoDB remains authoritative, and reconnecting clients always resynchronize. Broker subscriptions are in memory; database state/outbox survive restarts.
 
 Run one API/broker instance with this configuration. Revision checks protect database writes across instances, but horizontal realtime fan-out requires a shared broker or shared event bus before scaling out.
+
+## Rounds
+
+An optional repeating clock (#175, `services/rounds.go`): one shared countdown for the whole game, 1 to 240 minutes (20 is the suggested default). When it reaches zero the chosen effects happen by themselves and the next round starts; the organizer never presses anything. `PUT /api/games/{id}/rounds` with `{"minutes": 20 | null, "reshuffleTargets": bool, "reshuffleMissions": bool}` (organizer, lobby or active; `null` turns rounds off) stores `game.rounds`. Starting the game begins round 1.
+
+At a round end, in one revision-checked write:
+
+1. Every unanswered elimination report is cancelled, also one that would still be valid; the victim's late answer gets the usual `ErrElimination`.
+2. `GameService.OnRoundEnd(g, now)`: the hook for Russian roulette (#177). It may end the game, in which case the round end stops there.
+3. If chosen, every living player gets a new target (`redealTargets`, shared with the organizer's reroll-all): the team-safe circle, or the fallback when no safe circle exists, or a new random target in random mode. The deal is tried up to 24 times and the one where the fewest players keep their current target wins, so nobody keeps it whenever that is possible.
+4. If chosen, every living player gets a new mission from the enabled pool (all enabled entries are used before any is reused).
+5. Players whose target or mission was reshuffled get the usual `assignmentChangedAt` notice. The next round starts: it follows on from this one's deadline, `number + 1`.
+
+Rules worth knowing:
+
+- **Settings during the game.** A new length applies from the next round; the running round keeps its deadline. The reshuffle choices are read when the round ends, so ticking one now takes effect at the end of the running round. Turning rounds on during the game starts a round now; turning them off stops the clock (`rounds.endsAt` is cleared). The round number only grows, also across a stop and a restart.
+- **Impossible effects are skipped.** With no enabled mission, or fewer than two living players, that effect is left out (and logged) and the round still rolls over, so a round never gets stuck. The other effect, and the cancelling of reports, still happen.
+- **The game timer wins.** `mutate` checks the game timer first; if both are due the game ends and no round end is applied.
+- **Expiry** works like the game timer: lazily inside every read and write (`mutate`, `ExpireDue` for `Authorize` and `Board`) and by the 5 second sweep (`SweepTimers`, whose `DueTimers` query matches `timer.endsAt` or `rounds.endsAt`), so it survives restarts and happens exactly once however many requests and server instances notice it. If the server was down for several rounds, one round end is applied and a fresh round starts from now.
+- **Views.** Every role gets `round: { number, endsAt, remainingSeconds } | null` in `GameView` (null when no round is running or the game is not active); the organizer also gets `rounds: { minutes, reshuffleTargets, reshuffleMissions }`. The public board gets the same `round`, and nothing about what a round end does. The board digest changes only when the number or deadline changes, not as the remaining time ticks.
+- **No roulette yet.** Settings and players' phones for it come in #177 and #178.
 
 ## Game timer
 

@@ -46,6 +46,7 @@ func (c *GameController) Register(mux *http.ServeMux) {
 	c.registerResults(mux)
 	c.registerBoard(mux)
 	c.registerBlackout(mux)
+	c.registerRounds(mux)
 	c.registerRecap(mux)
 }
 

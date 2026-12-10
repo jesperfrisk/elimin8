@@ -187,6 +187,7 @@ func (s *GameService) Transition(ctx context.Context, a models.Access, action st
 			g.Status = "active"
 			g.StartedAt = &now
 			startTimer(g, now)
+			startRounds(g, now)
 			for i := range g.Players {
 				g.Players[i].Included = g.Players[i].JoinedAt != nil
 			}

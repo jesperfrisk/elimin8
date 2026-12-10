@@ -89,8 +89,12 @@ type GameView struct {
 	// participants carry no status.
 	BoardDark *bool `json:"boardDark,omitempty"`
 
+	// Round is the running round, null when there is none. Every role sees it.
+	Round *RoundView `json:"round"`
+
 	// Organizer only.
 	Blackout *BlackoutView `json:"blackout,omitempty"`
+	Rounds   *RoundsView   `json:"rounds,omitempty"`
 
 	// Organizer only. Players and participants never receive team setup.
 	Mode       string          `json:"mode,omitempty"`

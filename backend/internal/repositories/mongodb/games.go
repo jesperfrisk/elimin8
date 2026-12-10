@@ -149,7 +149,7 @@ func (r *GameRepository) Pending(ctx context.Context) ([]models.Game, error) {
 }
 
 func (r *GameRepository) DueTimers(ctx context.Context, now time.Time) ([]string, error) {
-	cursor, err := r.games.Find(ctx, bson.M{"status": "active", "timer.endsAt": bson.M{"$lte": now}}, options.Find().SetProjection(bson.M{"_id": 1}).SetLimit(100))
+	cursor, err := r.games.Find(ctx, bson.M{"status": "active", "$or": bson.A{bson.M{"timer.endsAt": bson.M{"$lte": now}}, bson.M{"rounds.endsAt": bson.M{"$lte": now}}}}, options.Find().SetProjection(bson.M{"_id": 1}).SetLimit(100))
 	if err != nil {
 		return nil, err
 	}

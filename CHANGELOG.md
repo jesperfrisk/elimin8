@@ -7,6 +7,22 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Rounds, backend (#175, part of #171): an optional repeating clock for the whole game. `PUT
+  /api/games/{id}/rounds` with `{"minutes": 1..240 | null, "reshuffleTargets", "reshuffleMissions"}`
+  (organizer, lobby or active). Round 1 starts with the game; when a round reaches zero everything
+  happens by itself in one revision-checked write: every unanswered elimination report is cancelled
+  (a late answer gets the usual error), then, if chosen, all living players get new targets
+  (circle, random or team rules, avoiding their current target where possible) and/or new missions
+  (all enabled missions used before any repeats), they get the "You have a new target or mission"
+  notice, and the next round starts. A new length applies from the next round, the reshuffle choices
+  are read when the round ends, turning rounds on during the game starts a round now and turning
+  them off stops the clock. An effect that cannot be applied (no enabled mission, fewer than two
+  players alive) is skipped and the round still rolls over. The game timer wins if both are due.
+  Expiry is lazy plus the sweep, so it survives restarts and happens exactly once; after downtime
+  one round end is applied and a fresh round starts. Every role gets `round: {number, endsAt,
+  remainingSeconds} | null` (also on the public board, which never says what a round end does), the
+  organizer also `rounds: {minutes, reshuffleTargets, reshuffleMissions}`. Games without rounds are
+  unchanged. Settings UI is #176; Russian roulette hooks in at `OnRoundEnd` (#177).
 - Random targets (#174): under **Game options** in the Start game modal the organizer can choose
   **Random** instead of **Circle**. Several players can then hunt the same person, never a
   teammate, and when a target is out all their hunters get a new random one. Hunters sharing a
