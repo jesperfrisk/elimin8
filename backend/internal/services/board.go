@@ -65,6 +65,8 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 		}
 		v.Timer = t
 	}
+	active, out := 0, 0
+	v.ActiveCount = &active
 	if g.Status == "lobby" {
 		return v
 	}
@@ -80,9 +82,20 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 		}
 		status := boardStatus(p)
 		if status == models.BoardActive {
-			v.ActiveCount++
+			active++
+		} else {
+			out++
 		}
 		v.Players = append(v.Players, models.BoardPlayer{ID: p.ID, Number: number, Name: p.Name, Status: status, PhotoURL: PhotoURL(g.ID, p.PhotoID)})
+	}
+	if BoardDark(g) {
+		style := blackoutStyle(g)
+		v.Dark, v.Players = &style, []models.BoardPlayer{}
+		if style == models.BlackoutBlack {
+			v.ActiveCount = nil
+		} else {
+			v.OutCount = &out
+		}
 	}
 	sort.Slice(v.Players, func(i, j int) bool { return v.Players[i].Number < v.Players[j].Number })
 	return v
