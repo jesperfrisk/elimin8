@@ -7,6 +7,11 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Russian roulette show on the live board (#180, completes the roulette in #171): the 3D revolver
+  covers the board during the show: the intro, then each participant in turn, "aim" until the
+  server has resolved the shot, then click or bang, with cylinder, click and bang sounds. A dark
+  board shows an anonymous silhouette. A hit replaces the elimination gong, the winner flourish
+  waits for the show, and a board that joins mid-show or falls behind shows the current shot.
 - Russian roulette, settings and phones (#178, part of #171): a "Russian roulette" round setting
   in the start modal and the organizer's Rounds panel. During the round players see whether they
   still need a kill to stay out of it (new own-view field `me.rouletteSafe`). During the show a

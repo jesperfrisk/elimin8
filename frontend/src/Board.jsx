@@ -8,6 +8,7 @@ import { getBoardSound } from "./boardSound";
 import { RecapView, useRecap } from "./Recap";
 import { Tile } from "./BoardTile";
 import { BoardDark, LightsOut } from "./BoardDark";
+import { BoardRoulette } from "./BoardRoulette";
 import { BoardRound } from "./RoundClock";
 import "./board.css";
 
@@ -22,6 +23,7 @@ function useBoard(gameId) {
   const [live, setLive] = useState("connecting");
   // Changes that arrived over a live update and should get their moment.
   const [feed, setFeed] = useState({ seq: 0, items: [] });
+  const [skew, setSkew] = useState(0);
   useEffect(() => {
     let stopped = false,
       running = false,
@@ -60,6 +62,8 @@ function useBoard(gameId) {
             if (items.length) setFeed((f) => ({ seq: f.seq + 1, items }));
           }
           previous = next;
+          // The roulette show is timed on the server's clock.
+          if (next.roulette?.serverNow) setSkew(Date.parse(next.roulette.serverNow) - Date.now());
           setBoard(next);
           setMissing(false);
           setFailed(false);
@@ -138,7 +142,7 @@ function useBoard(gameId) {
       client.end(true);
     };
   }, [gameId]);
-  return { board, missing, failed, live, feed };
+  return { board, missing, failed, live, feed, skew };
 }
 
 // Moments that hold back part of the board until it is their turn: a player's
@@ -153,7 +157,7 @@ const without = (object, key) => {
 // Plays the live changes one after another, so each elimination is seen. A
 // player's tile keeps showing "active" until its moment starts, and the winner
 // flourish waits for the last elimination. A burst speeds up (see boardMotion).
-function useMoments(feed) {
+function useMoments(feed, hold = false) {
   const sound = getBoardSound();
   const [pending, setPending] = useState({ ids: {}, finale: false, lit: null });
   const [active, setActive] = useState(null);
@@ -162,8 +166,15 @@ function useMoments(feed) {
   const run = useRef(EMPTY_RUN);
   const timer = useRef(null);
   const seen = useRef(0);
+  const holding = useRef(hold);
   useEffect(() => () => clearTimeout(timer.current), []);
   function next() {
+    if (holding.current) {
+      // The roulette show took over: the rest of the queue waits for it.
+      running.current = false;
+      setActive(null);
+      return;
+    }
     const item = queue.current.shift();
     if (!item) {
       running.current = false;
@@ -197,8 +208,14 @@ function useMoments(feed) {
       finale: p.finale || feed.items.some((i) => i.kind === "finale"),
       lit: feed.items.find((i) => i.kind === "lights-out")?.board ?? p.lit,
     }));
-    if (!running.current) next();
+    if (!running.current && !holding.current) next();
   }, [feed.seq]);
+  // While the roulette show covers the board, its moments wait (the winner
+  // flourish after a deciding shot), then play in order.
+  useEffect(() => {
+    holding.current = hold;
+    if (!hold && !running.current && queue.current.length) next();
+  }, [hold]);
   // The effect above runs after a paint: until it has, keep a board that just
   // went dark lit, so it never flashes dark ahead of its moment.
   const unseen = seen.current === feed.seq ? undefined : feed.items.find((i) => i.kind === "lights-out")?.board;
@@ -372,10 +389,11 @@ function Grid({ board, active }) {
 // and behaviour are identical, except that fullscreen shows just the board and
 // the browser tab title is left alone.
 export function Board({ gameId, embedded = false }) {
-  const { board, missing, failed, live, feed } = useBoard(gameId);
+  const { board, missing, failed, live, feed, skew } = useBoard(gameId);
+  const [roulette, setRoulette] = useState(false);
   const rootRef = useRef(null);
   const fullscreen = useFullscreen(embedded ? rootRef : undefined);
-  const { pending, active } = useMoments(feed);
+  const { pending, active } = useMoments(feed, roulette);
   const sound = getBoardSound();
   const soundControls = useSoundControls(sound);
   // The recap waits for the winner flourish, like the rest of the ended state.
@@ -466,11 +484,12 @@ export function Board({ gameId, embedded = false }) {
         <main className="board-recap">
           <RecapView recap={recap} variant="board" />
         </main>
-      ) : dark ? (
+      ) : roulette ? null : dark ? (
         <BoardDark board={view} />
       ) : (
         <Grid board={view} active={active} />
       )}
+      <BoardRoulette board={board} skew={skew} onShowing={setRoulette} />
     </div>
   );
 }

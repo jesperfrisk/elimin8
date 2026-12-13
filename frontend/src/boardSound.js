@@ -89,6 +89,48 @@ export const synth = {
     tone(ctx, master, { type: "sine", from: 120, to: 38, start: t, end: t + 0.5, peak: 0.6 });
     tone(ctx, master, { type: "triangle", from: 72, to: 30, start: t + 0.1, end: t + 1.8, peak: 0.4, attack: 0.25 });
   },
+  // Russian roulette (#180). The cylinder: a ratchet of dry ticks slowing down,
+  // about 1.2 seconds.
+  rouletteSpin(ctx) {
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.7, t);
+    master.connect(ctx.destination);
+    let at = t;
+    for (let i = 0; i < 14; i++) {
+      tone(ctx, master, { type: "square", from: 1900, to: 1200, start: at, end: at + 0.025, peak: 0.08, attack: 0.002 });
+      at += 0.04 + i * 0.006;
+    }
+  },
+  // The hammer on an empty chamber: one hard, short click.
+  rouletteClick(ctx) {
+    const t = ctx.currentTime;
+    tone(ctx, ctx.destination, { type: "square", from: 2600, to: 900, start: t, end: t + 0.05, peak: 0.3, attack: 0.001 });
+    tone(ctx, ctx.destination, { type: "sine", from: 420, to: 200, start: t, end: t + 0.12, peak: 0.25, attack: 0.002 });
+  },
+  // The shot: a burst of noise over a deep thump, about 0.9 seconds.
+  rouletteBang(ctx) {
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.95, t);
+    master.connect(ctx.destination);
+    if (ctx.createBuffer && ctx.createBufferSource) {
+      const length = Math.floor((ctx.sampleRate || 44100) * 0.6);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate || 44100);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.8, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      source.connect(gain);
+      gain.connect(master);
+      source.start(t);
+      source.stop(t + 0.62);
+    }
+    tone(ctx, master, { type: "sine", from: 140, to: 32, start: t, end: t + 0.9, peak: 0.9, attack: 0.003 });
+  },
   // A soft blip so whoever taps the gate can tell the sound works.
   enable(ctx) {
     const t = ctx.currentTime;

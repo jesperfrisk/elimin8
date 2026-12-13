@@ -30,6 +30,23 @@ export function diffNewlyOut(previous, next) {
 }
 
 /**
+ * Roulette shots that turned into a hit between two board snapshots: how many,
+ * and the ids of the named ones (a dark board names nobody).
+ */
+export function newBangs(previous, next) {
+  const ids = new Set();
+  let count = 0;
+  for (const shot of next?.shots || []) {
+    const before = previous?.id === next.id ? previous.shots?.[shot.index]?.outcome : undefined;
+    if (shot.outcome === "bang" && before !== "bang") {
+      count++;
+      if (shot.player?.id) ids.add(shot.player.id);
+    }
+  }
+  return { ids, count };
+}
+
+/**
  * The moments between two snapshots of a live board, in playing order. A dark
  * board (`dark` is set) names nobody, so players vanishing or reappearing when
  * it goes dark or lights up never produce one: going dark is its own moment
@@ -39,12 +56,15 @@ export function diffNewlyOut(previous, next) {
 export function boardMoments(previous, next) {
   if (!previous) return [];
   const items = [];
+  // A Russian roulette hit has its own moment, the shot (BoardRoulette.jsx): no
+  // gong on top of it, the tile is simply out when the board returns.
+  const shot = newBangs(previous.roulette, next.roulette);
   if (previous.dark && next.dark) {
-    if (previous.activeCount > next.activeCount) items.push({ id: "dark-out", kind: "dark-out" });
+    if (previous.activeCount > next.activeCount + shot.count) items.push({ id: "dark-out", kind: "dark-out" });
   } else if (next.dark) {
     if (previous.status === "active") items.push({ id: "lights-out", kind: "lights-out", board: previous });
   } else if (!previous.dark) {
-    items.push(...diffNewlyOut(previous.players, next.players));
+    items.push(...diffNewlyOut(previous.players, next.players).filter((i) => !(i.kind === "eliminated" && shot.ids.has(i.id))));
   }
   if (previous.status === "active" && next.status === "ended") items.push({ id: "finale", kind: "finale" });
   return items;
