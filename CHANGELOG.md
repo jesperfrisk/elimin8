@@ -7,6 +7,12 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Russian roulette, settings and phones (#178, part of #171): a "Russian roulette" round setting
+  in the start modal and the organizer's Rounds panel. During the round players see whether they
+  still need a kill to stay out of it (new own-view field `me.rouletteSafe`). During the show a
+  participant sees "You are in the roulette…" and then "Click. You survived." or "BANG. You are
+  out." (with a buzz where supported), everyone else sees "The hunt is paused", and reporting is
+  disabled. A roulette death says so on the player's own screen.
 - Russian roulette at round end, backend (#177, part of #171): with `"roulette": true` in the
   round settings, every living player without a confirmed kill in the round takes one 1/6 shot,
   one at a time, at the end of each round. The hunt pauses during the show, the public board gets

@@ -4,6 +4,15 @@ import React from "react";
 // role-scoped game view (me.elimination), so it survives reloads and reconnects.
 export function EliminationNotice({ game }) {
   const receipt = game.me?.elimination;
+  if (game.me?.eliminatedBy === "roulette") {
+    return (
+      <section className="panel private-mission" aria-label="Elimination notice" aria-live="polite">
+        <h3>You were eliminated</h3>
+        <p>Russian roulette got you: nobody eliminated you and no kill was counted.</p>
+        <small>Only you can see this notice.</small>
+      </section>
+    );
+  }
   if (!receipt) return null;
   const when = new Date(receipt.confirmedAt).toLocaleString();
   return (

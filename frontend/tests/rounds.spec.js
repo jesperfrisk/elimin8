@@ -73,7 +73,7 @@ test("set up in the start modal, shown to organizer, Hunt and board, changed mid
     await expect(panel.getByTestId("round-countdown")).toHaveText(/^(00:14:5\d|00:15:00)$/);
     await expect(panel).toContainText("Round 1");
     await expect(panel).toContainText("Changes apply from the next round.");
-    expect((await game.view(game.owner)).rounds).toEqual({ minutes: 15, reshuffleTargets: true, reshuffleMissions: false });
+    expect((await game.view(game.owner)).rounds).toEqual({ minutes: 15, reshuffleTargets: true, reshuffleMissions: false, roulette: false });
 
     // A player sees the round, and not the settings.
     const player = await game.view(game.players[0]);

@@ -5,6 +5,7 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { RerollNotice } from "./RerollNotice";
 import { formatRemaining, useCountdown } from "./Timer";
 import { HuntRound } from "./RoundClock";
+import { RouletteStatus, RouletteWarning } from "./RouletteStatus";
 
 function HuntTimer({ game }) {
   const left = useCountdown(game.remainingSeconds, game.revision);
@@ -26,7 +27,9 @@ function HuntView({ game, access, action, busy }) {
         <p className="hunt-game-name">{game.name}</p>
         {game.endsAt && <HuntTimer game={game} />}
         <HuntRound round={game.round} />
+        <RouletteWarning game={game} />
       </section>
+      <RouletteStatus game={game} />
       <RerollNotice game={game} />
       <section className="private-mission victim-hero" aria-label="Your victim">
         <h3>Your victim</h3>
@@ -69,6 +72,8 @@ export function PlayerView({ game, access, action, busy }) {
                 : "The organizer eliminated you."
             : game.me?.status === "withdrawn"
               ? "You have withdrawn."
+            : game.me?.eliminatedBy === "roulette"
+              ? "Russian roulette eliminated you."
             : game.me?.eliminatedAt
               ? "You have been eliminated."
             : active
@@ -82,6 +87,8 @@ export function PlayerView({ game, access, action, busy }) {
               ? "No kill was counted and your hunter has taken over your victim and mission. You can return here to see the game outcome."
             : game.me?.status === "withdrawn"
               ? "Your withdrawal is confirmed and your hunter has taken over your victim and mission. You can return here to see the game outcome."
+            : game.me?.eliminatedBy === "roulette"
+              ? "You had no kill in the round and the shot was live. No kill was counted. You can return here to see the game outcome."
             : game.me?.eliminatedAt
               ? "Your elimination is confirmed. You can return here to see the game outcome."
             : active
@@ -109,6 +116,7 @@ export function PlayerView({ game, access, action, busy }) {
           </p>
         )}
       </section>
+      <RouletteStatus game={game} />
       <EliminationNotice game={game} />
       <Eliminations game={game} access={access} action={action} busy={busy} />
     </>
