@@ -38,6 +38,9 @@ type Game struct {
 	// Repeating round clock; nil on games that never used it.
 	Rounds *Rounds `bson:"rounds,omitempty"`
 
+	// The last Russian roulette show (#177), nil before the first.
+	Roulette *Roulette `bson:"roulette,omitempty"`
+
 	// Unconfirmed withdrawal requests (see withdrawals.go); never exposed in a view.
 	Withdrawals []Withdrawal `bson:"withdrawals,omitempty"`
 }

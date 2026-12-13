@@ -7,6 +7,11 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Russian roulette at round end, backend (#177, part of #171): with `"roulette": true` in the
+  round settings, every living player without a confirmed kill in the round takes one 1/6 shot,
+  one at a time, at the end of each round. The hunt pauses during the show, the public board gets
+  the show (anonymous while the board is dark), and results and the recap say "Russian roulette".
+  The sweep now runs every second so each shot reaches the board on time.
 - Rounds, settings and countdowns (#176, part of #171): the start modal's Game options has a
   "Rounds" section (off by default; minutes, default 20; "Shuffle everyone's targets" ticked by
   default and "Shuffle everyone's missions"), and the organizer's in-game view has a "Rounds"

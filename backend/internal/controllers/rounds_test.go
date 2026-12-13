@@ -23,7 +23,7 @@ func TestRoundsRoutesAndViews(t *testing.T) {
 		t.Fatalf("set in the lobby: %d %s", w.Code, w.Body)
 	}
 	w := e.do("GET", "/api/games/"+e.id, nil, auth(e.owner))
-	if !strings.Contains(w.Body.String(), `"rounds":{"minutes":20,"reshuffleTargets":true,"reshuffleMissions":false}`) || !strings.Contains(w.Body.String(), `"round":null`) {
+	if !strings.Contains(w.Body.String(), `"rounds":{"minutes":20,"reshuffleTargets":true,"reshuffleMissions":false,"roulette":false}`) || !strings.Contains(w.Body.String(), `"round":null`) {
 		t.Fatalf("organizer view in the lobby: %s", w.Body)
 	}
 

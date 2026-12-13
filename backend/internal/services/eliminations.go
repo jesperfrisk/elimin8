@@ -33,10 +33,13 @@ func (s *GameService) ReportElimination(ctx context.Context, a models.Access, vi
 	if err != nil {
 		return models.Elimination{}, err
 	}
-	claim := models.Elimination{ID: id, KillerID: a.PlayerID, VictimID: victimID, Status: "pending", CreatedAt: time.Now().UTC()}
+	claim := models.Elimination{ID: id, KillerID: a.PlayerID, VictimID: victimID, Status: "pending", CreatedAt: s.now().UTC()}
 	_, err = s.mutate(ctx, a.GameID, func(g *models.Game) error {
 		if err := s.revalidatePlayer(ctx, g, a); err != nil {
 			return err
+		}
+		if showRunning(g) {
+			return ErrHuntPaused
 		}
 		killer := livingPlayer(g, a.PlayerID)
 		if g.Status != "active" || killer == nil || livingPlayer(g, victimID) == nil || killer.VictimID != victimID {
@@ -85,7 +88,7 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 			if killer == nil || victim == nil || (accept && killer.VictimID != victim.ID) {
 				return ErrElimination
 			}
-			now := time.Now().UTC()
+			now := s.now().UTC()
 			claim.Status, claim.ResolvedAt = "declined", &now
 			if !accept {
 				return nil

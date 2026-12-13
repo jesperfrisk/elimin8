@@ -92,7 +92,8 @@ func run() error {
 	outboxCtx, stopOutbox := context.WithCancel(ctx)
 	defer stopOutbox()
 	go broker.RunOutbox(outboxCtx, gameRepo)
-	go gameService.RunTimerSweep(outboxCtx, 5*time.Second)
+	// Every second: Russian roulette shots must reach the board on time (#177).
+	go gameService.RunTimerSweep(outboxCtx, time.Second)
 	games := controllers.NewGameController(gameService)
 	games.SetRateLimit(cfg.LoginRateLimit)
 	trusted, err := controllers.ParseTrustedProxies(cfg.TrustedProxies)

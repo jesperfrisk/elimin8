@@ -31,6 +31,10 @@ type Player struct {
 	// Shown only on the player's own view and in the post-game results.
 	RemovedByOrganizer bool `bson:"removedByOrganizer,omitempty"`
 
+	// EliminatedBy is "roulette" for a Russian roulette death (#177), else
+	// empty. Shown only on the player's own view and in the results.
+	EliminatedBy string `bson:"eliminatedBy,omitempty"`
+
 	// Reserved for Phase 1 features; not exposed in any view yet.
 	TeamID         string     `bson:"teamId,omitempty"`
 	WithdrawnAt    *time.Time `bson:"withdrawnAt,omitempty"`

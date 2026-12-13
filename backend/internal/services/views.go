@@ -17,7 +17,9 @@ func View(g *models.Game, a models.Access) models.GameView {
 	}
 	v.Winner = winnerView(g)
 	timerView(&v, g)
-	v.Round = roundView(g, time.Now())
+	now := time.Now()
+	v.Round = roundView(g, now)
+	v.HuntPaused = showRunning(g)
 	dark := BoardDark(g)
 	if a.PlayerID != "" {
 		v.BoardDark = &dark
@@ -89,6 +91,8 @@ func View(g *models.Game, a models.Access) models.GameView {
 			if g.Players[i].ID == a.PlayerID {
 				v.Me.AssignmentChangedAt = g.Players[i].AssignmentChangedAt
 				v.Me.RemovedByOrganizer = g.Players[i].RemovedByOrganizer
+				v.Me.EliminatedBy = g.Players[i].EliminatedBy
+				v.Me.Roulette = myRoulette(g, a.PlayerID, now)
 			}
 		}
 	}

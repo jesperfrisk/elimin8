@@ -103,6 +103,7 @@ function Leaderboard({ recap }) {
 // Organizer actions never name a killer; a removal reads as leaving the game.
 function eventLabel(e) {
   if (e.event === "withdrew") return e.byOrganizer ? "Left the game" : "Withdrew";
+  if (e.roulette) return "Russian roulette";
   return e.byOrganizer ? "Eliminated by the organizer" : "Eliminated";
 }
 
