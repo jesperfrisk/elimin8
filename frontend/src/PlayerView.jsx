@@ -4,6 +4,7 @@ import { EliminationNotice } from "./EliminationNotice";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { RerollNotice } from "./RerollNotice";
 import { formatRemaining, useCountdown } from "./Timer";
+import { HuntRound } from "./RoundClock";
 
 function HuntTimer({ game }) {
   const left = useCountdown(game.remainingSeconds, game.revision);
@@ -24,6 +25,7 @@ function HuntView({ game, access, action, busy }) {
         <h2>The game is on</h2>
         <p className="hunt-game-name">{game.name}</p>
         {game.endsAt && <HuntTimer game={game} />}
+        <HuntRound round={game.round} />
       </section>
       <RerollNotice game={game} />
       <section className="private-mission victim-hero" aria-label="Your victim">

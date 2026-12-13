@@ -7,6 +7,18 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Rounds, settings and countdowns (#176, part of #171): the start modal's Game options has a
+  "Rounds" section (off by default; minutes, default 20; "Shuffle everyone's targets" ticked by
+  default and "Shuffle everyone's missions"), and the organizer's in-game view has a "Rounds"
+  panel with the round number, its countdown and the same settings, to change them or turn rounds
+  off and on, saying that rounds run by themselves and that changes apply from the next round.
+  Players (Hunt), the lit live board and both dark boards (a small "Round N" line under the numbers
+  or under the clock) show "Round N" with its countdown, labelled apart from the game's "Time
+  left"; it counts from the server's time, so it is right after a reload, and shows "Next round…"
+  for the moment between zero and the server's round end. A new round arrives live: Hunt updates,
+  a cancelled report disappears and the "Were you eliminated?" banner closes. Games without rounds
+  show nothing new. Playwright: `rounds.spec.js` (real backend: setup, mid-game change, reload, a
+  real one-minute rollover) and `rounds-board.spec.js` (stubbed lit and dark boards).
 - Rounds, backend (#175, part of #171): an optional repeating clock for the whole game. `PUT
   /api/games/{id}/rounds` with `{"minutes": 1..240 | null, "reshuffleTargets", "reshuffleMissions"}`
   (organizer, lobby or active). Round 1 starts with the game; when a round reaches zero everything

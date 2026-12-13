@@ -8,6 +8,7 @@ import { getBoardSound } from "./boardSound";
 import { RecapView, useRecap } from "./Recap";
 import { Tile } from "./BoardTile";
 import { BoardDark, LightsOut } from "./BoardDark";
+import { BoardRound } from "./RoundClock";
 import "./board.css";
 
 // The public live board at #/board/<gameId>: read-only, no login. It calls only
@@ -413,7 +414,7 @@ export function Board({ gameId, embedded = false }) {
   const dark = shown.dark;
   const players = shown.players.map((p) => (pending.ids[p.id] ? { ...p, status: "active" } : p));
   const ended = board.status === "ended" && !pending.finale;
-  const view = { ...shown, timer: board.timer, players, status: board.status === "ended" && !ended ? "active" : board.status };
+  const view = { ...shown, timer: board.timer, round: board.round, players, status: board.status === "ended" && !ended ? "active" : board.status };
   const shownActive = players.filter((p) => p.status === "active").length;
   return (
     <div
@@ -440,6 +441,7 @@ export function Board({ gameId, embedded = false }) {
             </div>
           )}
           {dark !== "black" && <BoardTimer board={view} />}
+          {!dark && view.status === "active" && <BoardRound round={view.round} />}
         </div>
         <div className="board-tools">
           <LiveBadge live={live} failed={failed} />

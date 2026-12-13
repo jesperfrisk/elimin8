@@ -3,6 +3,7 @@ import { request } from "./api";
 import { gameActionError } from "./gameActionError";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { BlackoutFields, GameOptions, TargetFields, blackoutBody, blackoutChanged, blackoutDraft, blackoutValid } from "./GameOptions";
+import { RoundFields, roundsBody, roundsChanged, roundsDraft, roundsValid } from "./RoundSettings";
 import "./StartGameModal.css";
 
 // Reason a team-mode start would be refused for these draft teams, or "".
@@ -36,6 +37,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
   const savedTargets = game.targetMode || "circle";
   const [targetMode, setTargetMode] = useState(savedTargets);
   const [blackout, setBlackout] = useState(() => blackoutDraft(game.blackout, joined.length));
+  const [rounds, setRounds] = useState(() => roundsDraft(game.rounds));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef(null);
@@ -97,7 +99,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
 
   const blocker = kind === "team" ? (phase === "edit" ? draftTeamBlocker(joined, draft) : "Set up the teams first.") : "";
   const tooFew = joined.length < 2;
-  const canStart = !!kind && !working && !tooFew && !blocker && blackoutValid(blackout);
+  const canStart = !!kind && !working && !tooFew && !blocker && blackoutValid(blackout) && roundsValid(rounds);
 
   async function start() {
     const ok = await act(async () => {
@@ -115,6 +117,9 @@ export function StartGameModal({ game, access, refresh, onClose }) {
       }
       if (blackoutChanged(blackout, game.blackout)) {
         await call("/blackout", { method: "PUT", body: blackoutBody(blackout) });
+      }
+      if (roundsChanged(rounds, game.rounds)) {
+        await call("/rounds", { method: "PUT", body: roundsBody(rounds) });
       }
       await call("/start", { method: "POST" });
     }, true);
@@ -209,6 +214,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
         <GameOptions>
           <TargetFields value={targetMode} onChange={setTargetMode} disabled={working} />
           <BlackoutFields draft={blackout} onChange={setBlackout} aliveCount={joined.length} disabled={working} />
+          <RoundFields draft={rounds} onChange={setRounds} disabled={working} />
         </GameOptions>
 
         {game.invitedCount > game.joinedCount && (
