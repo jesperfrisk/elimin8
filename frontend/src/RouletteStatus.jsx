@@ -23,7 +23,7 @@ const seenOutcomes = new Map();
 
 // The show: "you are in it" and your own result, or "the hunt is paused".
 export function RouletteStatus({ game }) {
-  const mine = game.status === "active" || game.me?.roulette ? game.me?.roulette : null;
+  const mine = game.me?.roulette ?? null;
   const outcome = mine?.outcome;
   const resolved = outcome === "click" || outcome === "bang";
   // Vibrate when the result arrives, not when a reload finds it already there.

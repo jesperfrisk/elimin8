@@ -1,0 +1,49 @@
+/* The Russian roulette show over the live board (#180). */
+
+/* It takes the place of the grid or the dark board; the header stays, so the
+   sound gate and the mute button can still be reached. */
+.board-roulette {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: radial-gradient(circle at 50% 40%, #16201a 0%, #050806 75%);
+  color: #f2f6f1;
+}
+.board-roulette-scene {
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.board-roulette-caption {
+  padding: 0 1.5rem clamp(1rem, 4vh, 3rem);
+  text-align: center;
+}
+.board-roulette-title {
+  margin: 0;
+  font-size: clamp(0.85rem, 1.6vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.board-roulette-name {
+  margin: 0.3rem 0 0;
+  font-size: clamp(1.6rem, 4.5vw, 4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.board-roulette-result {
+  min-height: 1.4em;
+  margin: 0.3rem 0 0;
+  font-size: clamp(1.1rem, 2.6vw, 2.4rem);
+  font-weight: 800;
+}
+.board-roulette-result.click {
+  color: var(--accent);
+}
+.board-roulette-result.bang {
+  color: var(--eliminated);
+  letter-spacing: 0.04em;
+}
