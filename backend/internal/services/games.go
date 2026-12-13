@@ -31,7 +31,8 @@ type GameRepository interface {
 	Save(context.Context, *models.Game, int64) error
 	PutAccess(context.Context, models.Access) error
 	GetAccess(context.Context, string) (models.Access, error)
-	// DueTimers lists active games whose timer deadline is at or before now.
+	// DueTimers lists active games whose game timer or round deadline is at or
+	// before now.
 	DueTimers(context.Context, time.Time) ([]string, error)
 }
 
@@ -43,6 +44,9 @@ type GameService struct {
 	Notify func()
 	// Intn overrides random selection for team randomization (tests); nil uses crypto/rand.
 	Intn func(int) int
+	// Shoot overrides a Russian roulette shot (tests): true is a hit. Nil uses
+	// crypto/rand with a 1/6 chance.
+	Shoot func() bool
 	// Now overrides the clock for timer logic (tests); nil uses time.Now.
 	Now func() time.Time
 	// DiscardPhoto deletes a stored photo object, best effort. The photo service
@@ -69,8 +73,9 @@ func (s *GameService) mutate(ctx context.Context, id string, fn func(*models.Gam
 			return nil, err
 		}
 		previous := g.Revision
-		// Lazy expiry: persist a due timer first so fn sees the ended game.
-		if s.expireTimer(g, s.now()) {
+		// Lazy expiry: persist a due timer, round end or roulette shot first so
+		// fn sees the result. The game timer is checked first and wins if both are due.
+		if now := s.now(); s.expireTimer(g, now) || s.endRound(g, now) || s.advanceRoulette(g, now) {
 			g.Revision++
 			err = s.repo.Save(ctx, g, previous)
 			if errors.Is(err, ErrConflict) {

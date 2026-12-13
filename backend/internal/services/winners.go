@@ -19,6 +19,10 @@ func settleAfterTransfer(g *models.Game, now time.Time) {
 	if detectWinner(g, now) {
 		return
 	}
+	if randomTargets(g) {
+		retargetRandom(g, now)
+		return
+	}
 	// Team mode: never leave a hunter targeting a teammate. Prefer repairing
 	// the circle; when no safe circle exists (or hunters already share
 	// victims) fall back to least-hunted targeting.

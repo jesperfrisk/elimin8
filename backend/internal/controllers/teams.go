@@ -19,12 +19,13 @@ func (c *GameController) setSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Mode models.GameMode `json:"mode"`
+		Mode       *models.GameMode   `json:"mode"`
+		TargetMode *models.TargetMode `json:"targetMode"`
 	}
 	if !decodeGame(w, r, &in) {
 		return
 	}
-	if err := c.service.SetMode(r.Context(), a, in.Mode); err != nil {
+	if err := c.service.SetSettings(r.Context(), a, in.Mode, in.TargetMode); err != nil {
 		gameError(w, err)
 		return
 	}

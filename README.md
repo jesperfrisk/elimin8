@@ -273,6 +273,10 @@ Other team memberships are never publicly displayed during an active game.
 
 If a team gains an unbeatable majority and no team-safe circle exists any more, the game keeps going with fallback targeting: several hunters may share a victim. When someone is eliminated or withdraws, the killer inherits the victim's victim unless that is a teammate; any hunter who needs a new victim gets the living opponent with the fewest hunters (ties: lowest player number). Nobody ever targets a teammate. The game ends only when one team has active players left.
 
+### Random Targets
+
+Instead of the circle, the organizer can choose **random targets** under Game options when starting. Several players can then hunt the same person, and some may not be hunted at all. When a target is eliminated, everyone who was hunting them gets a new random target; the killer also takes over their mission. The rules above about not targeting yourself or a teammate still apply, but the closed loop does not.
+
 ## ⏱️ Game Timer
 
 The game timer is optional.

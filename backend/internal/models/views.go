@@ -4,11 +4,13 @@ import "time"
 
 // ParticipantView is safe to share with other players: no private assignments.
 type ParticipantView struct {
-	ID           string     `json:"id"`
-	Name         string     `json:"name"`
-	FirstName    string     `json:"firstName"`
-	LastName     string     `json:"lastName"`
-	Status       string     `json:"status"` // active | eliminated | withdrawn
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	// active | eliminated | withdrawn. Absent, like EliminatedAt, in players'
+	// views while the live board is dark.
+	Status       string     `json:"status,omitempty"`
 	EliminatedAt *time.Time `json:"eliminatedAt,omitempty"`
 }
 
@@ -34,6 +36,15 @@ type PlayerView struct {
 	// of the running game (status says removed vs eliminated). Never on the
 	// organizer's player list or any other player's view.
 	RemovedByOrganizer bool `json:"removedByOrganizer,omitempty"`
+	// Only ever set on the player's own "me" view: "roulette" when Russian
+	// roulette eliminated them.
+	EliminatedBy string `json:"eliminatedBy,omitempty"`
+	// Only ever set on the player's own "me" view: their shot in the roulette show.
+	Roulette *MyRouletteView `json:"roulette,omitempty"`
+	// Only ever set on the player's own "me" view, while a round with Russian
+	// roulette runs and they are alive: whether a kill confirmed this round
+	// already keeps them out of the roulette (#178).
+	RouletteSafe *bool `json:"rouletteSafe,omitempty"`
 	// Only ever set on the victim's own "me" view after a confirmed elimination.
 	Elimination *EliminationReceipt `json:"elimination,omitempty"`
 }
@@ -83,9 +94,23 @@ type GameView struct {
 	RemainingSeconds *int64     `json:"remainingSeconds"`
 	EndReason        *string    `json:"endReason"`
 
+	// BoardDark is sent to players only: the live board is dark and the
+	// participants carry no status.
+	BoardDark *bool `json:"boardDark,omitempty"`
+
+	// Round is the running round, null when there is none. Every role sees it.
+	Round *RoundView `json:"round"`
+	// HuntPaused: a Russian roulette show is running, reports wait. Every role.
+	HuntPaused bool `json:"huntPaused,omitempty"`
+
+	// Organizer only.
+	Blackout *BlackoutView `json:"blackout,omitempty"`
+	Rounds   *RoundsView   `json:"rounds,omitempty"`
+
 	// Organizer only. Players and participants never receive team setup.
-	Mode  string          `json:"mode,omitempty"`
-	Teams []TeamSetupView `json:"teams,omitempty"`
+	Mode       string          `json:"mode,omitempty"`
+	TargetMode TargetMode      `json:"targetMode,omitempty"`
+	Teams      []TeamSetupView `json:"teams,omitempty"`
 }
 
 type Admission struct {

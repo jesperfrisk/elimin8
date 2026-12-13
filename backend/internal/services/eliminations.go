@@ -33,17 +33,26 @@ func (s *GameService) ReportElimination(ctx context.Context, a models.Access, vi
 	if err != nil {
 		return models.Elimination{}, err
 	}
-	claim := models.Elimination{ID: id, KillerID: a.PlayerID, VictimID: victimID, Status: "pending", CreatedAt: time.Now().UTC()}
+	claim := models.Elimination{ID: id, KillerID: a.PlayerID, VictimID: victimID, Status: "pending", CreatedAt: s.now().UTC()}
 	_, err = s.mutate(ctx, a.GameID, func(g *models.Game) error {
 		if err := s.revalidatePlayer(ctx, g, a); err != nil {
 			return err
+		}
+		if showRunning(g) {
+			return ErrHuntPaused
 		}
 		killer := livingPlayer(g, a.PlayerID)
 		if g.Status != "active" || killer == nil || livingPlayer(g, victimID) == nil || killer.VictimID != victimID {
 			return ErrElimination
 		}
 		for _, existing := range g.Eliminations {
-			if existing.Status == "pending" && (existing.KillerID == a.PlayerID || existing.VictimID == victimID) {
+			if existing.Status != "pending" {
+				continue
+			}
+			// Hunters sharing a random target may all have a report open: refusing
+			// the second would tell them the target is shared. The victim answers
+			// them one at a time, and accepting one cancels the rest.
+			if existing.KillerID == a.PlayerID || (existing.VictimID == victimID && !randomTargets(g)) {
 				return ErrPendingElimination
 			}
 		}
@@ -79,7 +88,7 @@ func (s *GameService) RespondElimination(ctx context.Context, a models.Access, i
 			if killer == nil || victim == nil || (accept && killer.VictimID != victim.ID) {
 				return ErrElimination
 			}
-			now := time.Now().UTC()
+			now := s.now().UTC()
 			claim.Status, claim.ResolvedAt = "declined", &now
 			if !accept {
 				return nil
@@ -103,6 +112,10 @@ func transferElimination(g *models.Game, killer, victim *models.Player, now time
 	recordKill(killer)
 	victim.EliminatedAt = &now
 	victim.VictimID, victim.Mission = "", ""
+	if randomTargets(g) {
+		// The killer takes over the mission but gets a random target.
+		killer.VictimID = randomTarget(g, killer, "")
+	}
 	settleAfterTransfer(g, now)
 }
 

@@ -68,10 +68,10 @@ func RecapOf(g *models.Game) (*models.Recap, error) {
 		sum.Players++
 		switch {
 		case p.EliminatedAt != nil:
-			if !p.RemovedByOrganizer { // an organizer elimination is no kill
+			if !p.RemovedByOrganizer && p.EliminatedBy == "" { // organizer and roulette eliminations are no kills
 				sum.Eliminations++
 			}
-			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "eliminated", AtSeconds: secs(*p.EliminatedAt), ByOrganizer: p.RemovedByOrganizer})
+			recap.Timeline = append(recap.Timeline, models.RecapEvent{PlayerID: p.ID, Name: p.Name, Event: "eliminated", AtSeconds: secs(*p.EliminatedAt), ByOrganizer: p.RemovedByOrganizer, Roulette: p.EliminatedBy == models.EliminatedByRoulette})
 			survived = append(survived, models.RecapAward{PlayerID: p.ID, Name: p.Name, AtSeconds: secs(*p.EliminatedAt)})
 		case p.WithdrawnAt != nil:
 			sum.Withdrawals++

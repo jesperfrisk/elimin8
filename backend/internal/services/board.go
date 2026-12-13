@@ -65,6 +65,10 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 		}
 		v.Timer = t
 	}
+	v.Round = roundView(g, now)
+	v.Roulette = boardRoulette(g, now)
+	active, out := 0, 0
+	v.ActiveCount = &active
 	if g.Status == "lobby" {
 		return v
 	}
@@ -80,9 +84,20 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 		}
 		status := boardStatus(p)
 		if status == models.BoardActive {
-			v.ActiveCount++
+			active++
+		} else {
+			out++
 		}
 		v.Players = append(v.Players, models.BoardPlayer{ID: p.ID, Number: number, Name: p.Name, Status: status, PhotoURL: PhotoURL(g.ID, p.PhotoID)})
+	}
+	if BoardDark(g) {
+		style := blackoutStyle(g)
+		v.Dark, v.Players = &style, []models.BoardPlayer{}
+		if style == models.BlackoutBlack {
+			v.ActiveCount = nil
+		} else {
+			v.OutCount = &out
+		}
 	}
 	sort.Slice(v.Players, func(i, j int) bool { return v.Players[i].Number < v.Players[j].Number })
 	return v
@@ -90,13 +105,20 @@ func BuildBoard(g *models.Game, now time.Time) models.BoardView {
 
 // BoardDigest identifies the visible board state. It ignores the ticking
 // remaining time, so it changes only when a status, the game status or the
-// timer configuration changes. The MQTT outbox uses it to publish to the
+// timer configuration or the round number or deadline or a roulette shot
+// changes. The MQTT outbox uses it to publish to the
 // public topic only when the board itself changed, not on every private
 // revision such as a pending elimination report.
 func BoardDigest(g *models.Game) string {
 	v := BuildBoard(g, time.Time{})
 	if v.Timer != nil {
 		v.Timer.RemainingSeconds = nil
+	}
+	if v.Round != nil {
+		v.Round.RemainingSeconds = 0
+	}
+	if v.Roulette != nil {
+		v.Roulette.ServerNow = time.Time{}
 	}
 	data, _ := json.Marshal(v)
 	sum := sha256.Sum256(data)

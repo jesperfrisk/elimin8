@@ -3,10 +3,13 @@ import mqtt from "mqtt";
 import { request } from "./api";
 import { formatRemaining, useCountdown } from "./Timer";
 import { fitGrid } from "./boardLayout";
-import { diffNewlyOut, momentDuration, advanceRun, EMPTY_RUN } from "./boardMotion";
+import { boardMoments, momentDuration, advanceRun, EMPTY_RUN } from "./boardMotion";
 import { getBoardSound } from "./boardSound";
 import { RecapView, useRecap } from "./Recap";
 import { Tile } from "./BoardTile";
+import { BoardDark, LightsOut } from "./BoardDark";
+import { BoardRoulette } from "./BoardRoulette";
+import { BoardRound } from "./RoundClock";
 import "./board.css";
 
 // The public live board at #/board/<gameId>: read-only, no login. It calls only
@@ -20,6 +23,7 @@ function useBoard(gameId) {
   const [live, setLive] = useState("connecting");
   // Changes that arrived over a live update and should get their moment.
   const [feed, setFeed] = useState({ seq: 0, items: [] });
+  const [skew, setSkew] = useState(0);
   useEffect(() => {
     let stopped = false,
       running = false,
@@ -54,11 +58,12 @@ function useBoard(gameId) {
           // A hidden tab can't show a moment, and replaying a backlog when it
           // returns would be wrong, so hidden counts as catch-up.
           if (thisCause === "live" && previous && document.visibilityState === "visible") {
-            const items = diffNewlyOut(previous.players, next.players);
-            if (previous.status === "active" && next.status === "ended") items.push({ id: "finale", kind: "finale" });
+            const items = boardMoments(previous, next);
             if (items.length) setFeed((f) => ({ seq: f.seq + 1, items }));
           }
           previous = next;
+          // The roulette show is timed on the server's clock.
+          if (next.roulette?.serverNow) setSkew(Date.parse(next.roulette.serverNow) - Date.now());
           setBoard(next);
           setMissing(false);
           setFailed(false);
@@ -137,8 +142,12 @@ function useBoard(gameId) {
       client.end(true);
     };
   }, [gameId]);
-  return { board, missing, failed, live, feed };
+  return { board, missing, failed, live, feed, skew };
 }
+
+// Moments that hold back part of the board until it is their turn: a player's
+// tile, the winner flourish, or going dark. Anything else just plays.
+const isTileMoment = (item) => item.kind === "eliminated" || item.kind === "withdrawn";
 
 const without = (object, key) => {
   const { [key]: _removed, ...rest } = object;
@@ -148,17 +157,24 @@ const without = (object, key) => {
 // Plays the live changes one after another, so each elimination is seen. A
 // player's tile keeps showing "active" until its moment starts, and the winner
 // flourish waits for the last elimination. A burst speeds up (see boardMotion).
-function useMoments(feed) {
+function useMoments(feed, hold = false) {
   const sound = getBoardSound();
-  const [pending, setPending] = useState({ ids: {}, finale: false });
+  const [pending, setPending] = useState({ ids: {}, finale: false, lit: null });
   const [active, setActive] = useState(null);
   const queue = useRef([]);
   const running = useRef(false);
   const run = useRef(EMPTY_RUN);
   const timer = useRef(null);
   const seen = useRef(0);
+  const holding = useRef(hold);
   useEffect(() => () => clearTimeout(timer.current), []);
   function next() {
+    if (holding.current) {
+      // The roulette show took over: the rest of the queue waits for it.
+      running.current = false;
+      setActive(null);
+      return;
+    }
     const item = queue.current.shift();
     if (!item) {
       running.current = false;
@@ -170,10 +186,16 @@ function useMoments(feed) {
     const reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const ms = momentDuration(item.kind, run.current, reduced);
     run.current = advanceRun(run.current, item.kind, ms);
-    setPending((p) => (item.kind === "finale" ? { ...p, finale: false } : { ...p, ids: without(p.ids, item.id) }));
+    setPending((p) => {
+      if (item.kind === "finale") return { ...p, finale: false };
+      if (item.kind === "lights-out") return { ...p, lit: null };
+      return isTileMoment(item) ? { ...p, ids: without(p.ids, item.id) } : p;
+    });
     setActive({ ...item, ms });
     // Eliminations get the gong, the end of the game the chord; withdrawals are silent.
     if (item.kind === "eliminated") sound.play("elimination", { id: item.id });
+    else if (item.kind === "dark-out") sound.play("elimination"); // anonymous: no id to give
+    else if (item.kind === "lights-out") sound.play("lightsOut");
     else if (item.kind === "finale") sound.play("winner");
     timer.current = setTimeout(next, ms);
   }
@@ -182,12 +204,22 @@ function useMoments(feed) {
     seen.current = feed.seq;
     queue.current.push(...feed.items);
     setPending((p) => ({
-      ids: { ...p.ids, ...Object.fromEntries(feed.items.filter((i) => i.kind !== "finale").map((i) => [i.id, i.kind])) },
+      ids: { ...p.ids, ...Object.fromEntries(feed.items.filter(isTileMoment).map((i) => [i.id, i.kind])) },
       finale: p.finale || feed.items.some((i) => i.kind === "finale"),
+      lit: feed.items.find((i) => i.kind === "lights-out")?.board ?? p.lit,
     }));
-    if (!running.current) next();
+    if (!running.current && !holding.current) next();
   }, [feed.seq]);
-  return { pending, active };
+  // While the roulette show covers the board, its moments wait (the winner
+  // flourish after a deciding shot), then play in order.
+  useEffect(() => {
+    holding.current = hold;
+    if (!hold && !running.current && queue.current.length) next();
+  }, [hold]);
+  // The effect above runs after a paint: until it has, keep a board that just
+  // went dark lit, so it never flashes dark ahead of its moment.
+  const unseen = seen.current === feed.seq ? undefined : feed.items.find((i) => i.kind === "lights-out")?.board;
+  return { pending: unseen ? { ...pending, lit: unseen } : pending, active };
 }
 
 // The "Tap to enable sound" gate (browsers block audio until a tap) and the mute toggle.
@@ -357,10 +389,11 @@ function Grid({ board, active }) {
 // and behaviour are identical, except that fullscreen shows just the board and
 // the browser tab title is left alone.
 export function Board({ gameId, embedded = false }) {
-  const { board, missing, failed, live, feed } = useBoard(gameId);
+  const { board, missing, failed, live, feed, skew } = useBoard(gameId);
+  const [roulette, setRoulette] = useState(false);
   const rootRef = useRef(null);
   const fullscreen = useFullscreen(embedded ? rootRef : undefined);
-  const { pending, active } = useMoments(feed);
+  const { pending, active } = useMoments(feed, roulette);
   const sound = getBoardSound();
   const soundControls = useSoundControls(sound);
   // The recap waits for the winner flourish, like the rest of the ended state.
@@ -393,29 +426,40 @@ export function Board({ gameId, embedded = false }) {
   }
   // What the screen shows: a player whose moment hasn't started yet still looks
   // active, and the ended state waits for the winner flourish.
-  const players = board.players.map((p) => (pending.ids[p.id] ? { ...p, status: "active" } : p));
+  // Until the lights-out moment is over, a dark board still looks lit.
+  const lightsOut = board.dark && active?.kind === "lights-out" ? active : null;
+  const shown = (board.dark && (lightsOut?.board ?? pending.lit)) || board;
+  const dark = shown.dark;
+  const players = shown.players.map((p) => (pending.ids[p.id] ? { ...p, status: "active" } : p));
   const ended = board.status === "ended" && !pending.finale;
-  const view = { ...board, players, status: board.status === "ended" && !ended ? "active" : board.status };
+  const view = { ...shown, timer: board.timer, round: board.round, players, status: board.status === "ended" && !ended ? "active" : board.status };
   const shownActive = players.filter((p) => p.status === "active").length;
   return (
-    <div className={rootClass} data-state={view.status} ref={rootRef}>
+    <div
+      className={`${rootClass}${dark ? ` dark-${dark}` : ""}${lightsOut ? " lights-out" : ""}`}
+      data-state={view.status}
+      data-dark={dark || undefined}
+      ref={rootRef}
+    >
+      {lightsOut && <LightsOut ms={lightsOut.ms} />}
       <header className="board-header">
         <div className="board-title">
           <span className="board-brand">elimin<b>8</b></span>
           {embedded ? <h2>{board.name}</h2> : <h1>{board.name}</h1>}
         </div>
         <div className="board-stats">
-          {view.status !== "lobby" && (
+          {view.status !== "lobby" && !dark && (
             <div className="board-stat board-count">
               <span>{view.status === "ended" ? "Survivors" : "Active"}</span>
               {/* Re-keyed on every change so the count visibly ticks down during a moment. */}
-              <strong key={shownActive} className={active ? "tick" : undefined} data-testid="board-active">
+              <strong key={shownActive} className={active && !lightsOut ? "tick" : undefined} data-testid="board-active">
                 {shownActive}
                 <small> / {players.length}</small>
               </strong>
             </div>
           )}
-          <BoardTimer board={view} />
+          {dark !== "black" && <BoardTimer board={view} />}
+          {!dark && view.status === "active" && <BoardRound round={view.round} />}
         </div>
         <div className="board-tools">
           <LiveBadge live={live} failed={failed} />
@@ -440,9 +484,12 @@ export function Board({ gameId, embedded = false }) {
         <main className="board-recap">
           <RecapView recap={recap} variant="board" />
         </main>
+      ) : roulette ? null : dark ? (
+        <BoardDark board={view} />
       ) : (
         <Grid board={view} active={active} />
       )}
+      <BoardRoulette board={board} skew={skew} onShowing={setRoulette} />
     </div>
   );
 }

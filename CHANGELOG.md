@@ -7,6 +7,77 @@ Notable changes and the reasoning behind them. Format loosely follows
 
 ### Added
 
+- Russian roulette show on the live board (#180, completes the roulette in #171): the 3D revolver
+  covers the board during the show: the intro, then each participant in turn, "aim" until the
+  server has resolved the shot, then click or bang, with cylinder, click and bang sounds. A dark
+  board shows an anonymous silhouette. A hit replaces the elimination gong, the winner flourish
+  waits for the show, and a board that joins mid-show or falls behind shows the current shot.
+- Russian roulette, settings and phones (#178, part of #171): a "Russian roulette" round setting
+  in the start modal and the organizer's Rounds panel. During the round players see whether they
+  still need a kill to stay out of it (new own-view field `me.rouletteSafe`). During the show a
+  participant sees "You are in the roulette…" and then "Click. You survived." or "BANG. You are
+  out." (with a buzz where supported), everyone else sees "The hunt is paused", and reporting is
+  disabled. A roulette death says so on the player's own screen.
+- Russian roulette at round end, backend (#177, part of #171): with `"roulette": true` in the
+  round settings, every living player without a confirmed kill in the round takes one 1/6 shot,
+  one at a time, at the end of each round. The hunt pauses during the show, the public board gets
+  the show (anonymous while the board is dark), and results and the recap say "Russian roulette".
+  The sweep now runs every second so each shot reaches the board on time.
+- Rounds, settings and countdowns (#176, part of #171): the start modal's Game options has a
+  "Rounds" section (off by default; minutes, default 20; "Shuffle everyone's targets" ticked by
+  default and "Shuffle everyone's missions"), and the organizer's in-game view has a "Rounds"
+  panel with the round number, its countdown and the same settings, to change them or turn rounds
+  off and on, saying that rounds run by themselves and that changes apply from the next round.
+  Players (Hunt), the lit live board and both dark boards (a small "Round N" line under the numbers
+  or under the clock) show "Round N" with its countdown, labelled apart from the game's "Time
+  left"; it counts from the server's time, so it is right after a reload, and shows "Next round…"
+  for the moment between zero and the server's round end. A new round arrives live: Hunt updates,
+  a cancelled report disappears and the "Were you eliminated?" banner closes. Games without rounds
+  show nothing new. Playwright: `rounds.spec.js` (real backend: setup, mid-game change, reload, a
+  real one-minute rollover) and `rounds-board.spec.js` (stubbed lit and dark boards).
+- Rounds, backend (#175, part of #171): an optional repeating clock for the whole game. `PUT
+  /api/games/{id}/rounds` with `{"minutes": 1..240 | null, "reshuffleTargets", "reshuffleMissions"}`
+  (organizer, lobby or active). Round 1 starts with the game; when a round reaches zero everything
+  happens by itself in one revision-checked write: every unanswered elimination report is cancelled
+  (a late answer gets the usual error), then, if chosen, all living players get new targets
+  (circle, random or team rules, avoiding their current target where possible) and/or new missions
+  (all enabled missions used before any repeats), they get the "You have a new target or mission"
+  notice, and the next round starts. A new length applies from the next round, the reshuffle choices
+  are read when the round ends, turning rounds on during the game starts a round now and turning
+  them off stops the clock. An effect that cannot be applied (no enabled mission, fewer than two
+  players alive) is skipped and the round still rolls over. The game timer wins if both are due.
+  Expiry is lazy plus the sweep, so it survives restarts and happens exactly once; after downtime
+  one round end is applied and a fresh round starts. Every role gets `round: {number, endsAt,
+  remainingSeconds} | null` (also on the public board, which never says what a round end does), the
+  organizer also `rounds: {minutes, reshuffleTargets, reshuffleMissions}`. Games without rounds are
+  unchanged. Settings UI is #176; Russian roulette hooks in at `OnRoundEnd` (#177).
+- Random targets (#174): under **Game options** in the Start game modal the organizer can choose
+  **Random** instead of **Circle**. Several players can then hunt the same person, never a
+  teammate, and when a target is out all their hunters get a new random one. Hunters sharing a
+  target can report at the same time. The notice after a reroll now reads "You have a new target
+  or mission". Also fixed: a player nobody was hunting (possible in lopsided team games) could
+  not withdraw.
+- Dark live board, UI (#173): **Game options** in the Start game modal can darken the board when
+  a chosen number of players are left, showing numbers only or nothing but eyes in the dark and
+  a clock. The organizer can darken or light the board and change the settings during the game.
+  Going dark plays a "Lights out" moment with its own sound.
+- Dark live board, backend (#172): the organizer can have the board go dark when X players are
+  left alive (`PUT /api/games/{id}/blackout`) or by hand (`POST /api/games/{id}/blackout/state`),
+  showing only alive/out numbers (`counts`) or nothing but the clock (`black`). While dark,
+  neither the public board nor any player's response says who is alive. Off by default. The
+  public board gains `dark` (`null` while lit). The UI is #173.
+- Standalone 3D revolver scene for the Russian roulette show (#179, part of #171):
+  `<RevolverScene phase target onPhaseEnd />` in `frontend/src/roulette/`, built with three.js
+  (modelled on a S&W Model 29 .44 Magnum: blued steel, wood target grips, lime accents). Phases: an 8 s intro (cylinder swings out, every chamber
+  emptied, one round loaded, cylinder closes), aim (spinning cylinder and the target's photo,
+  name or initials, or an anonymous silhouette; holds as long as the parent wants), click and
+  bang (muzzle flash, recoil, target marked). three.js is a lazily loaded chunk, so the main
+  bundle only grows by the small wrapper and 2D fallback. A 2D fallback plays the same phases
+  without WebGL, reduced-motion users get no flash, recoil or spinning, and GPU resources are
+  released on unmount. A dev-only preview page at `#/dev/revolver` (not in production builds)
+  steps through the phases. The scene is not wired into any game screen yet (#178, #180).
+- Roadmap section for the endgame and game modes (#171): dark live board, random targets,
+  rounds with automatic reshuffles, and Russian roulette. Planning only; nothing ships yet.
 - Organizer can remove or eliminate a player during an active game (#167, part 2 of 2 after
   #166), for people who go home and forget to withdraw. Two roster buttons for every living
   player, each with a confirmation ("<name> leaves the game; their hunter gets a new target

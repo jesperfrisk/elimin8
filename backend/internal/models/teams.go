@@ -8,6 +8,14 @@ const (
 	ModeTeam       GameMode = "team"
 )
 
+// TargetMode selects how targets are dealt. The zero value means the circle.
+type TargetMode string
+
+const (
+	TargetsCircle TargetMode = "circle"
+	TargetsRandom TargetMode = "random" // several hunters may share a target
+)
+
 // Team groups players. Membership lives on Player.TeamID (one source of truth).
 type Team struct {
 	ID   string `bson:"id"`

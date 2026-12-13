@@ -55,7 +55,7 @@ func firstPending(g *models.Game, killerIDs ...string) error {
 // so in a 2-team game) B is swapped with a living teammate of B instead, which
 // changes four victims. X also gets a new mission. In a team game with no safe
 // circle (fallback targeting) X instead gets a different least-hunted
-// opponent. Everything is one revision-checked write.
+// opponent, and in random target mode a different random one. Everything is one revision-checked write.
 func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerID string) error {
 	if a.PlayerID != "" {
 		return ErrForbidden
@@ -63,6 +63,9 @@ func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerI
 	_, err := s.mutate(ctx, a.GameID, func(g *models.Game) error {
 		if g.Status != "active" {
 			return ErrRerollUnavailable
+		}
+		if showRunning(g) {
+			return ErrHuntPaused
 		}
 		known := false
 		for i := range g.Players {
@@ -78,7 +81,9 @@ func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerI
 		now := s.now()
 		var changed []*models.Player
 		var err error
-		if circle := livingCircle(g); circle != nil && (g.Mode != models.ModeTeam || circleIsSafe(g, circle)) {
+		if randomTargets(g) {
+			changed, err = rerollRandom(g, x)
+		} else if circle := livingCircle(g); circle != nil && (g.Mode != models.ModeTeam || circleIsSafe(g, circle)) {
 			changed, err = rerollInCircle(g, x, circle)
 		} else {
 			changed, err = rerollFallback(g, x)
@@ -304,6 +309,9 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 		if g.Status != "active" {
 			return ErrRerollUnavailable
 		}
+		if showRunning(g) {
+			return ErrHuntPaused
+		}
 		var living []int
 		for i := range g.Players {
 			if stillPlaying(&g.Players[i]) {
@@ -317,6 +325,39 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 			return ErrRerollImpossible
 		}
 		now := s.now()
+		if err := redealTargets(g, living, 1); err != nil {
+			return err
+		}
+		if err := dealMissions(g, stillPlaying); err != nil {
+			return err
+		}
+		for _, i := range living {
+			g.Players[i].AssignmentChangedAt = &now
+		}
+		cancelEliminations(g, now)
+		return nil
+	})
+	return err
+}
+
+// redealTargets re-deals the target of every given living player (indexes into
+// g.Players), following the game's target mode and team rules: a new random
+// target each in random mode, otherwise a team-safe circle, with the same
+// fallback as elimination repair when no safe circle exists. With tries > 1
+// several circles are dealt and the one where the fewest players keep their
+// current target wins, so a re-deal avoids the current target wherever it can.
+func redealTargets(g *models.Game, living []int, tries int) error {
+	if randomTargets(g) {
+		dealRandomTargets(g, living) // already avoids the current target where it can
+		return nil
+	}
+	current := make(map[int]string, len(living))
+	for _, i := range living {
+		current[i] = g.Players[i].VictimID
+	}
+	var best map[int]string
+	bestKept := len(living) + 1
+	for try := 0; try < tries; try++ {
 		circle, err := arrangeCircle(g, append([]int(nil), living...))
 		if err != nil && !errors.Is(err, ErrNoValidAssignment) {
 			return err
@@ -329,14 +370,22 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 		} else {
 			linkCircle(g, circle)
 		}
-		if err := dealMissions(g, stillPlaying); err != nil {
-			return err
-		}
+		kept, dealt := 0, make(map[int]string, len(living))
 		for _, i := range living {
-			g.Players[i].AssignmentChangedAt = &now
+			dealt[i] = g.Players[i].VictimID
+			if dealt[i] == current[i] {
+				kept++
+			}
 		}
-		cancelEliminations(g, now)
-		return nil
-	})
-	return err
+		if kept < bestKept {
+			best, bestKept = dealt, kept
+		}
+		if kept == 0 || errors.Is(err, ErrNoValidAssignment) {
+			break // nothing better to find, or the fallback deal is not random
+		}
+	}
+	for _, i := range living {
+		g.Players[i].VictimID = best[i]
+	}
+	return nil
 }

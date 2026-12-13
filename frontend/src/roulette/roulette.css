@@ -1,0 +1,144 @@
+/* Revolver scene (3D canvas or 2D fallback) and the dev-only preview page.
+   The 2D animation timings mirror src/roulette/revolverTiming.js. */
+
+.roulette-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 220px;
+  overflow: hidden;
+  border-radius: 16px;
+  color: #eef1e9;
+  background: radial-gradient(120% 90% at 50% 0%, #1a2a20 0%, transparent 62%), #0b110e;
+}
+.roulette-scene > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 520px) {
+  .roulette-scene { aspect-ratio: 4 / 3; }
+}
+
+/* ---------- 2D fallback ---------- */
+.revolver-2d { position: absolute; inset: 0; }
+.revolver-2d .stage2d {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4%;
+  padding: 4% 6%;
+}
+.revolver-2d .gun2d { width: 58%; height: auto; overflow: visible; }
+.revolver-2d .part { fill: #5a646c; }
+.revolver-2d .dark { fill: #2a3237; }
+.revolver-2d .lime { fill: #c5f578; }
+.revolver-2d .ring { fill: none; stroke: #c5f578; stroke-width: 4; }
+.revolver-2d .flash2d { fill: #ffc178; opacity: 0; }
+.revolver-2d .hammer2d { transform-box: fill-box; transform-origin: 60% 100%; transform: rotate(32deg); }
+.revolver-2d .recoil2d { transform-box: fill-box; transform-origin: 20% 80%; }
+
+.revolver-2d .cylinder2d {
+  position: absolute;
+  left: 15%;
+  top: 28%;
+  width: 17%;
+  aspect-ratio: 1;
+}
+.revolver-2d .drum { fill: #5a646c; stroke: #c5f578; stroke-width: 3; }
+.revolver-2d .hole { fill: #04070a; }
+.revolver-2d .round { fill: #d8b25f; }
+.revolver-2d .round.loaded { fill: #c5f578; opacity: 1; }
+.revolver-2d .cyl2d { transform-box: fill-box; transform-origin: center; }
+.revolver-2d .round, .revolver-2d .card2d { transform-box: fill-box; transform-origin: center; }
+.revolver-2d:not(.phase-intro) .round:not(.loaded) { display: none; }
+
+/* The target card */
+.revolver-2d .card2d {
+  flex: none;
+  width: 26%;
+  padding: 2.2% 2.2% 3%;
+  border: 3px solid #c5f578;
+  border-radius: 16px;
+  background: #1b2720;
+  text-align: center;
+}
+.revolver-2d .card2d strong { display: block; margin-top: 6px; font-size: clamp(0.8rem, 2.2vw, 1.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.revolver-2d .card2d small { color: #c5f578; letter-spacing: 0.14em; font-weight: 600; }
+.revolver-2d .card2d-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.15;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #fff;
+  font-weight: 700;
+  font-size: clamp(1.4rem, 5vw, 3.4rem);
+  background: linear-gradient(hsl(var(--hue, 130) 60% 36%), hsl(var(--hue, 130) 50% 24%));
+}
+.revolver-2d .card2d-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.revolver-2d .card2d-picture svg { width: 70%; fill: #0b110e; }
+.revolver-2d .card2d-picture:not([style]) { background: linear-gradient(#3a463e, #1b2720); }
+.revolver-2d .card2d-picture b { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(3rem, 12vw, 8rem); color: #ff5c6a; background: rgba(11, 17, 14, 0.5); }
+.revolver-2d .card2d.is-marked { border-color: #ff5c6a; }
+.revolver-2d .card2d.is-marked small { color: #ff5c6a; }
+
+/* Intro: the cylinder diagram takes the middle, swings out, is emptied, gets one round, closes and spins. */
+.revolver-2d.phase-intro .gun2d { opacity: 0.3; }
+.revolver-2d.phase-intro .cylinder2d { left: 50%; top: 50%; width: min(46%, 62vh); transform: translate(-50%, -50%); animation: r2d-swing 8s linear forwards; }
+.revolver-2d.phase-intro .round.loaded { opacity: 0; animation: r2d-load 2s ease-in-out 3.3s forwards; }
+.revolver-2d.phase-intro .round-0 { animation: r2d-empty 0.6s ease-in 1.1s forwards; }
+.revolver-2d.phase-intro .round-1 { animation: r2d-empty 0.6s ease-in 1.35s forwards; }
+.revolver-2d.phase-intro .round-2 { animation: r2d-empty 0.6s ease-in 1.6s forwards; }
+.revolver-2d.phase-intro .round-3 { animation: r2d-empty 0.6s ease-in 1.85s forwards; }
+.revolver-2d.phase-intro .round-4 { animation: r2d-empty 0.6s ease-in 2.1s forwards; }
+.revolver-2d.phase-intro .round-5 { animation: r2d-empty 0.6s ease-in 2.35s forwards; }
+@keyframes r2d-swing {
+  0% { transform: translate(-50%, -50%) rotate(0); }
+  11% { transform: translate(-50%, -50%) rotate(-10deg) scale(1.06); }
+  68% { transform: translate(-50%, -50%) rotate(-10deg) scale(1.06); }
+  81% { transform: translate(-50%, -50%) rotate(0) scale(1); }
+  100% { transform: translate(-50%, -50%) rotate(900deg) scale(1); }
+}
+@keyframes r2d-empty { to { transform: translateY(70px) scale(0); opacity: 0; } }
+@keyframes r2d-load { from { opacity: 0; transform: translate(-60px, -50px) scale(0.4); } to { opacity: 1; transform: none; } }
+
+/* Aim: the cylinder spins and the target card pops in; it holds as long as the phase does. */
+.revolver-2d.phase-aim .cyl2d { animation: r2d-spin 0.7s linear infinite; }
+.revolver-2d.phase-aim .card2d { animation: r2d-pop 0.9s ease-out both; }
+@keyframes r2d-spin { to { transform: rotate(360deg); } }
+@keyframes r2d-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* Click and bang: the hammer falls; the shot adds flash, recoil and a shaken, marked card. */
+.revolver-2d.phase-click .hammer2d, .revolver-2d.phase-bang .hammer2d { animation: r2d-hammer 0.18s ease-in forwards; }
+.revolver-2d.phase-bang .flash2d { animation: r2d-flash 0.26s ease-out; }
+.revolver-2d.phase-bang .recoil2d { animation: r2d-kick 0.5s ease-out; }
+.revolver-2d.phase-bang .card2d { animation: r2d-shake 0.5s ease-out; }
+@keyframes r2d-hammer { to { transform: rotate(0); } }
+@keyframes r2d-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes r2d-kick { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-12px, -4px) rotate(-5deg); } 100% { transform: translate(0, 0) rotate(0); } }
+@keyframes r2d-shake { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(8px) rotate(2deg); } 45% { transform: translateX(-6px) rotate(-1.5deg); } 70% { transform: translateX(3px); } }
+
+/* Reduced motion: no flash, recoil, shake or spinning, just the resting state of each phase. */
+.revolver-2d.is-reduced *, .revolver-2d.is-reduced { animation: none !important; }
+.revolver-2d.is-reduced.phase-intro .cylinder2d { transform: translate(-50%, -50%); }
+.revolver-2d.is-reduced.phase-intro .round:not(.loaded) { display: none; }
+.revolver-2d.is-reduced.phase-intro .round.loaded { opacity: 1; }
+.revolver-2d.is-reduced.phase-click .hammer2d, .revolver-2d.is-reduced.phase-bang .hammer2d { transform: rotate(0); }
+@media (prefers-reduced-motion: reduce) {
+  .revolver-2d *, .revolver-2d { animation: none !important; }
+}
+
+/* ---------- dev-only preview page (#/dev/revolver) ---------- */
+.roulette-preview { max-width: 1100px; margin: 0 auto; padding: 1.2rem; color: #eef1e9; }
+.roulette-preview h1 { font-size: 1.6rem; margin: 0 0 0.3rem; }
+.roulette-preview .preview-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; margin: 0.8rem 0; }
+.roulette-preview .preview-controls label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.roulette-preview .preview-controls button[aria-pressed="true"] { outline: 3px solid #c5f578; outline-offset: 2px; }
+.roulette-preview .preview-log { margin: 0.8rem 0 0; padding: 0.6rem 0.9rem; max-height: 9rem; overflow: auto; border: 1px solid #344237; border-radius: 10px; font: 0.85rem/1.5 ui-monospace, monospace; list-style: none; }
+.roulette-preview .preview-stats { font: 0.85rem ui-monospace, monospace; color: #99aa9e; }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
-// Shown on the Hunt view after the organizer rerolled this player's target or
-// mission. The server only sends me.assignmentChangedAt to the affected player,
+// Shown on the Hunt view after this player's target or mission changed without
+// them doing anything: an organizer reroll, or their target leaving the game. The server only sends me.assignmentChangedAt to the affected player,
 // and the notice never says why or who else was affected. Dismissal is stored
 // per marker, so a later reroll (a new marker) shows the notice again.
 
@@ -46,7 +46,7 @@ export function RerollNotice({ game }) {
     <div aria-live="polite">
       {visible && (
         <section className="panel private-mission reroll-notice" aria-label="Assignment changed" data-testid="reroll-notice">
-          <h3>The organizer gave you a new target or mission</h3>
+          <h3>You have a new target or mission</h3>
           <p>Check your victim and mission below.</p>
           <button className="secondary compact" onClick={dismiss}>
             Got it

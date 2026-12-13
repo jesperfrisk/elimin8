@@ -5,6 +5,7 @@ import "./recap.css";
 function fateText(member) {
   if (member.fate === "withdrew") return member.byOrganizer ? "Left the game" : "Withdrew";
   if (member.fate === "eliminated") {
+    if (member.roulette) return "Russian roulette";
     if (member.byOrganizer) return "Eliminated by the organizer";
     return member.eliminatedBy?.name ? `Eliminated by ${member.eliminatedBy.name}` : "Eliminated";
   }

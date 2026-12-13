@@ -57,6 +57,14 @@ func organizerExit(g *models.Game, playerID string, now time.Time, eliminate boo
 	if !stillPlaying(leaver) {
 		return ErrNotPlaying
 	}
+	leaver.RemovedByOrganizer = true
+	exitWithoutKill(g, leaver, now, eliminate)
+	return nil
+}
+
+// exitWithoutKill takes a living player out with no kill credited: an
+// organizer removal or elimination, or a Russian roulette hit.
+func exitWithoutKill(g *models.Game, leaver *models.Player, now time.Time, eliminate bool) {
 	type assignment struct{ victim, mission string }
 	before := map[string]assignment{}
 	for i := range g.Players {
@@ -75,7 +83,8 @@ func organizerExit(g *models.Game, playerID string, now time.Time, eliminate boo
 			break
 		}
 	}
-	if hunter != nil {
+	// Random target mode: nobody inherits, settleAfterTransfer re-targets them all.
+	if hunter != nil && !randomTargets(g) {
 		hunter.VictimID, hunter.Mission = leaver.VictimID, leaver.Mission
 	}
 	if eliminate {
@@ -83,14 +92,13 @@ func organizerExit(g *models.Game, playerID string, now time.Time, eliminate boo
 	} else {
 		leaver.WithdrawnAt = &now
 	}
-	leaver.RemovedByOrganizer = true
 	leaver.VictimID, leaver.Mission = "", ""
 	g.Withdrawals = pendingWithdrawalsExcept(g, leaver.ID, now)
 	settleAfterTransfer(g, now)
 	cancelEliminations(g, now)
 
 	if g.Status != "active" { // the game just ended: nobody has a target any more
-		return nil
+		return
 	}
 	for i := range g.Players {
 		p := &g.Players[i]
@@ -98,5 +106,4 @@ func organizerExit(g *models.Game, playerID string, now time.Time, eliminate boo
 			p.AssignmentChangedAt = &now
 		}
 	}
-	return nil
 }

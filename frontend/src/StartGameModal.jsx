@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { request } from "./api";
 import { gameActionError } from "./gameActionError";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { BlackoutFields, GameOptions, TargetFields, blackoutBody, blackoutChanged, blackoutDraft, blackoutValid } from "./GameOptions";
+import { RoundFields, roundsBody, roundsChanged, roundsDraft, roundsValid } from "./RoundSettings";
 import "./StartGameModal.css";
 
 // Reason a team-mode start would be refused for these draft teams, or "".
@@ -32,6 +34,10 @@ export function StartGameModal({ game, access, refresh, onClose }) {
   const [teamCount, setTeamCount] = useState("2");
   const [draft, setDraft] = useState([]);
   const [dirty, setDirty] = useState(false);
+  const savedTargets = game.targetMode || "circle";
+  const [targetMode, setTargetMode] = useState(savedTargets);
+  const [blackout, setBlackout] = useState(() => blackoutDraft(game.blackout, joined.length));
+  const [rounds, setRounds] = useState(() => roundsDraft(game.rounds));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef(null);
@@ -93,7 +99,7 @@ export function StartGameModal({ game, access, refresh, onClose }) {
 
   const blocker = kind === "team" ? (phase === "edit" ? draftTeamBlocker(joined, draft) : "Set up the teams first.") : "";
   const tooFew = joined.length < 2;
-  const canStart = !!kind && !working && !tooFew && !blocker;
+  const canStart = !!kind && !working && !tooFew && !blocker && blackoutValid(blackout) && roundsValid(rounds);
 
   async function start() {
     const ok = await act(async () => {
@@ -104,6 +110,16 @@ export function StartGameModal({ game, access, refresh, onClose }) {
           method: "PUT",
           body: { teams: draft.map(({ id, name, playerIds }) => ({ ...(id ? { id } : {}), name, playerIds })) },
         });
+      }
+      // Options are saved first: if that fails the game does not start.
+      if (targetMode !== savedTargets) {
+        await call("/settings", { method: "PATCH", body: { targetMode } });
+      }
+      if (blackoutChanged(blackout, game.blackout)) {
+        await call("/blackout", { method: "PUT", body: blackoutBody(blackout) });
+      }
+      if (roundsChanged(rounds, game.rounds)) {
+        await call("/rounds", { method: "PUT", body: roundsBody(rounds) });
       }
       await call("/start", { method: "POST" });
     }, true);
@@ -194,6 +210,12 @@ export function StartGameModal({ game, access, refresh, onClose }) {
         {kind === "team" && phase === "edit" && blocker && (
           <p className="muted" role="status" data-testid="team-blocker">{blocker}</p>
         )}
+
+        <GameOptions>
+          <TargetFields value={targetMode} onChange={setTargetMode} disabled={working} />
+          <BlackoutFields draft={blackout} onChange={setBlackout} aliveCount={joined.length} disabled={working} />
+          <RoundFields draft={rounds} onChange={setRounds} disabled={working} />
+        </GameOptions>
 
         {game.invitedCount > game.joinedCount && (
           <p className="muted">{game.invitedCount - game.joinedCount} player(s) from an older lobby have not joined and will be excluded.</p>

@@ -42,7 +42,7 @@ test("organizer rerolls one player and their Hunt shows a dismissible notice", a
 
   const notice = playerPage.getByTestId("reroll-notice");
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("The organizer gave you a new target or mission");
+  await expect(notice).toContainText("You have a new target or mission");
 
   const after = (await (await request.get(base, { headers })).json()).players;
   const changed = after.filter((p, i) => p.victim.id !== before[i].victim.id);

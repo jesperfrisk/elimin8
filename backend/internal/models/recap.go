@@ -20,6 +20,8 @@ type RecapEvent struct {
 	AtSeconds int    `json:"atSeconds"`
 	// ByOrganizer: the organizer eliminated or removed them (no kill involved).
 	ByOrganizer bool `json:"byOrganizer,omitempty"`
+	// Roulette: Russian roulette eliminated them (no kill involved).
+	Roulette bool `json:"roulette,omitempty"`
 }
 
 // RecapAward names one player and a time in seconds. For the longest survivor,

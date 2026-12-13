@@ -1,6 +1,8 @@
 package services
 
 import (
+	"time"
+
 	"github.com/jesperfrisk/elimin8/backend/internal/models"
 )
 
@@ -15,10 +17,23 @@ func View(g *models.Game, a models.Access) models.GameView {
 	}
 	v.Winner = winnerView(g)
 	timerView(&v, g)
+	now := time.Now()
+	v.Round = roundView(g, now)
+	v.HuntPaused = showRunning(g)
+	dark := BoardDark(g)
+	if a.PlayerID != "" {
+		v.BoardDark = &dark
+	}
 	if a.PlayerID == "" {
+		v.Blackout = blackoutView(g)
+		v.Rounds = roundsView(g)
 		v.Mode = string(models.ModeIndividual)
 		if g.Mode != "" {
 			v.Mode = string(g.Mode)
+		}
+		v.TargetMode = models.TargetsCircle
+		if g.TargetMode != "" {
+			v.TargetMode = g.TargetMode
 		}
 		if g.Mode == models.ModeTeam {
 			v.Teams = setupViews(g)
@@ -48,7 +63,12 @@ func View(g *models.Game, a models.Access) models.GameView {
 		pv.PhotoURL = PhotoURL(g.ID, p.PhotoID)
 		if g.Status != "lobby" && p.Included {
 			pv.Status = PlayerStatus(p)
-			v.Participants = append(v.Participants, models.ParticipantView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, Status: pv.Status, EliminatedAt: p.EliminatedAt})
+			shared := models.ParticipantView{ID: p.ID, Name: p.Name, FirstName: first, LastName: last, Status: pv.Status, EliminatedAt: p.EliminatedAt}
+			if dark && a.PlayerID != "" {
+				// Dark board: names only (to name claims), never who is alive.
+				shared.Status, shared.EliminatedAt = "", nil
+			}
+			v.Participants = append(v.Participants, shared)
 		}
 		if g.Status != "lobby" && stillPlaying(&p) {
 			pv.Mission = p.Mission
@@ -71,6 +91,9 @@ func View(g *models.Game, a models.Access) models.GameView {
 			if g.Players[i].ID == a.PlayerID {
 				v.Me.AssignmentChangedAt = g.Players[i].AssignmentChangedAt
 				v.Me.RemovedByOrganizer = g.Players[i].RemovedByOrganizer
+				v.Me.EliminatedBy = g.Players[i].EliminatedBy
+				v.Me.Roulette = myRoulette(g, a.PlayerID, now)
+				v.Me.RouletteSafe = rouletteSafe(g, &g.Players[i])
 			}
 		}
 	}

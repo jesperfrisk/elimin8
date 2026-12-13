@@ -86,9 +86,6 @@ func (s *GameService) ConfirmWithdrawal(ctx context.Context, a models.Access, to
 				hunter = p
 			}
 		}
-		if hunter == nil {
-			return ErrWithdrawal
-		}
 		g.Withdrawals = pendingWithdrawalsExcept(g, a.PlayerID, now)
 		withdrawPlayer(g, hunter, withdrawer, now)
 		return nil
@@ -97,9 +94,13 @@ func (s *GameService) ConfirmWithdrawal(ctx context.Context, a models.Access, to
 }
 
 // withdrawPlayer removes withdrawer from the circle like an elimination does,
-// but records no kill and credits nobody.
+// but records no kill and credits nobody. hunter is nil when nobody hunts the
+// withdrawer (targets can be shared). In random target mode nobody inherits:
+// every hunter keeps their mission and gets a new target.
 func withdrawPlayer(g *models.Game, hunter, withdrawer *models.Player, now time.Time) {
-	hunter.VictimID, hunter.Mission = withdrawer.VictimID, withdrawer.Mission
+	if hunter != nil && !randomTargets(g) {
+		hunter.VictimID, hunter.Mission = withdrawer.VictimID, withdrawer.Mission
+	}
 	withdrawer.WithdrawnAt = &now
 	withdrawer.VictimID, withdrawer.Mission = "", ""
 	settleAfterTransfer(g, now)
