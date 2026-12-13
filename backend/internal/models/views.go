@@ -41,6 +41,10 @@ type PlayerView struct {
 	EliminatedBy string `json:"eliminatedBy,omitempty"`
 	// Only ever set on the player's own "me" view: their shot in the roulette show.
 	Roulette *MyRouletteView `json:"roulette,omitempty"`
+	// Only ever set on the player's own "me" view, while a round with Russian
+	// roulette runs and they are alive: whether a kill confirmed this round
+	// already keeps them out of the roulette (#178).
+	RouletteSafe *bool `json:"rouletteSafe,omitempty"`
 	// Only ever set on the victim's own "me" view after a confirmed elimination.
 	Elimination *EliminationReceipt `json:"elimination,omitempty"`
 }

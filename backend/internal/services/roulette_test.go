@@ -460,3 +460,48 @@ func TestRouletteSettingIsOrganizerOnly(t *testing.T) {
 		t.Fatalf("a player sees the settings: %s", data)
 	}
 }
+
+// #178: a living player learns, on their own view only, whether they still
+// need a kill this round to stay out of the roulette.
+func TestRouletteSafeOnTheOwnView(t *testing.T) {
+	ctx := context.Background()
+	e, _ := rouletteGame(t, 4, always(false), func(g *models.Game) {
+		before := time.Date(2029, 12, 31, 0, 0, 0, 0, time.UTC) // a kill in an earlier round
+		g.Eliminations = append(g.Eliminations, models.Elimination{ID: "old", KillerID: "2", VictimID: "x", Status: "accepted", CreatedAt: before, ResolvedAt: &before})
+	})
+	safe := func(i int) *bool { return services.View(e.game(), e.a[i]).Me.RouletteSafe }
+	if s := safe(2); s == nil || *s {
+		t.Fatalf("before any kill this round: %v", s)
+	}
+	claim, _ := e.s.ReportElimination(ctx, e.a[0], "1")
+	if err := e.s.RespondElimination(ctx, e.a[1], claim.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if s := safe(0); s == nil || !*s {
+		t.Fatal("the killer is not safe")
+	}
+	if safe(1) != nil {
+		t.Fatal("an eliminated player is told")
+	}
+	data, _ := json.Marshal(services.View(e.game(), e.owner))
+	if strings.Contains(string(data), "rouletteSafe") {
+		t.Fatal("the organizer's list carries it")
+	}
+	data, _ = json.Marshal(services.View(e.game(), e.a[2]))
+	if strings.Count(string(data), "rouletteSafe") != 1 {
+		t.Fatalf("a player sees others' status: %s", data)
+	}
+	// The next round starts over; during the show and without roulette there is nothing.
+	e.at(e.roundEnd())
+	if safe(0) != nil {
+		t.Fatal("set during the show")
+	}
+	g := e.at(e.now.Add(time.Hour))
+	if s := services.View(g, e.a[0]).Me.RouletteSafe; s == nil || *s {
+		t.Fatal("a kill from the last round still counts")
+	}
+	e.setRoundsWithRoulette(false, false)
+	if safe(0) != nil {
+		t.Fatal("set without roulette")
+	}
+}

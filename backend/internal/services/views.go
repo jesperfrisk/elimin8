@@ -93,6 +93,7 @@ func View(g *models.Game, a models.Access) models.GameView {
 				v.Me.RemovedByOrganizer = g.Players[i].RemovedByOrganizer
 				v.Me.EliminatedBy = g.Players[i].EliminatedBy
 				v.Me.Roulette = myRoulette(g, a.PlayerID, now)
+				v.Me.RouletteSafe = rouletteSafe(g, &g.Players[i])
 			}
 		}
 	}

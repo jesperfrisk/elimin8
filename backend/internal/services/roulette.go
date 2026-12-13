@@ -84,6 +84,22 @@ func rouletteParticipants(g *models.Game, from, to time.Time) []string {
 	return ids
 }
 
+// rouletteSafe tells a living player, while a round with roulette runs,
+// whether they already have a kill confirmed in it; nil otherwise.
+func rouletteSafe(g *models.Game, p *models.Player) *bool {
+	if !roundsRunning(g) || !g.Rounds.Roulette || !stillPlaying(p) {
+		return nil
+	}
+	from := roundStartedAt(g, *g.Rounds.EndsAt)
+	safe := false
+	for _, c := range g.Eliminations {
+		if c.KillerID == p.ID && c.Status == "accepted" && c.ResolvedAt != nil && !c.ResolvedAt.Before(from) {
+			safe = true
+		}
+	}
+	return &safe
+}
+
 // startRoulette starts the show for the round that ended at due, unless nobody
 // takes part. The round clock stops until the show is over.
 func startRoulette(g *models.Game, due time.Time) bool {

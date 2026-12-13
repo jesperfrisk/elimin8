@@ -20,7 +20,8 @@ export function Eliminations({ game, access, action, busy }) {
           <h2>Report an elimination</h2>
           <p>You can only report your assigned target. They must accept before any assignments change.</p>
           {target && <p>Report that you killed <strong>{target.name}</strong>?</p>}
-          <button disabled={busy || !target} onClick={() => action(async () => {
+          {game.huntPaused && <p className="muted" data-testid="report-paused">Reporting is paused during the Russian roulette.</p>}
+          <button disabled={busy || !target || game.huntPaused} onClick={() => action(async () => {
             await request(`/api/games/${game.id}/eliminations`, {
               method: "POST", token: access.token, body: { victimId: target.id },
             });

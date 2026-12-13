@@ -1,0 +1,43 @@
+/* Russian roulette on a player's phone (#178). */
+
+.roulette-status {
+  margin-top: 1rem;
+  text-align: center;
+  border-color: var(--accent);
+}
+.roulette-status h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.35rem;
+}
+.roulette-status p {
+  margin: 0;
+  color: var(--muted);
+}
+.roulette-pending h3 {
+  color: var(--accent);
+}
+.roulette-click h3 {
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+.roulette-bang {
+  border-color: var(--eliminated);
+}
+.roulette-bang h3 {
+  color: var(--eliminated);
+  font-size: 1.6rem;
+  letter-spacing: 0.04em;
+}
+
+.roulette-warning {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.roulette-warning.needs-kill {
+  color: var(--eliminated);
+  font-weight: 700;
+}
+.roulette-warning.is-safe {
+  color: var(--accent);
+}
