@@ -20,8 +20,11 @@ type BoardView struct {
 	Timer       *BoardTimer `json:"timer"`
 	// Round is the running round, null when there is none. Only its number and
 	// deadline are public: never what the end of the round will do.
-	Round   *RoundView    `json:"round"`
-	Players []BoardPlayer `json:"players"`
+	Round *RoundView `json:"round"`
+	// Roulette is the Russian roulette show, null when none is on. While the
+	// board is dark no shot names a player.
+	Roulette *RouletteView `json:"roulette"`
+	Players  []BoardPlayer `json:"players"`
 }
 
 type BoardPlayer struct {

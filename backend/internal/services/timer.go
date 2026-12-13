@@ -102,13 +102,14 @@ func (s *GameService) expireTimer(g *models.Game, now time.Time) bool {
 // ExpireDue lazily expires a loaded game if its deadline has passed (or ends its
 // round, see rounds.go) and returns the current state.
 func (s *GameService) ExpireDue(ctx context.Context, g *models.Game) (*models.Game, error) {
-	if now := s.now(); !timerDue(g, now) && !roundDue(g, now) {
+	if now := s.now(); !timerDue(g, now) && !roundDue(g, now) && !rouletteDue(g, now) {
 		return g, nil
 	}
 	return s.mutate(ctx, g.ID, func(*models.Game) error { return errNoChange })
 }
 
-// SweepTimers expires every game whose timer is due and ends every due round.
+// SweepTimers expires every game whose timer is due, ends every due round and
+// fires every due roulette shot.
 // Run periodically so expiry is published
 // even when nobody reads or writes the game, and after a restart.
 func (s *GameService) SweepTimers(ctx context.Context) {

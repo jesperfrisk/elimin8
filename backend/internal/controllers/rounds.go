@@ -23,11 +23,12 @@ func (c *GameController) setRounds(w http.ResponseWriter, r *http.Request) {
 		Minutes           *int `json:"minutes"`
 		ReshuffleTargets  bool `json:"reshuffleTargets"`
 		ReshuffleMissions bool `json:"reshuffleMissions"`
+		Roulette          bool `json:"roulette"`
 	}
 	if !decodeGame(w, r, &in) {
 		return
 	}
-	if err := c.service.SetRounds(r.Context(), a, in.Minutes, in.ReshuffleTargets, in.ReshuffleMissions); err != nil {
+	if err := c.service.SetRounds(r.Context(), a, in.Minutes, in.ReshuffleTargets, in.ReshuffleMissions, in.Roulette); err != nil {
 		gameError(w, err)
 		return
 	}

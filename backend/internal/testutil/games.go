@@ -86,7 +86,8 @@ func (m *Memory) DueTimers(_ context.Context, now time.Time) ([]string, error) {
 	for id, g := range m.Games {
 		timerDue := g.Timer != nil && g.Timer.EndsAt != nil && !now.Before(*g.Timer.EndsAt)
 		roundDue := g.Rounds != nil && g.Rounds.Minutes != nil && g.Rounds.EndsAt != nil && !now.Before(*g.Rounds.EndsAt)
-		if g.Status == "active" && (timerDue || roundDue) {
+		shotDue := g.Roulette != nil && g.Roulette.NextDueAt != nil && !now.Before(*g.Roulette.NextDueAt)
+		if g.Status == "active" && (timerDue || roundDue || shotDue) {
 			ids = append(ids, id)
 		}
 	}

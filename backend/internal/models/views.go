@@ -36,6 +36,11 @@ type PlayerView struct {
 	// of the running game (status says removed vs eliminated). Never on the
 	// organizer's player list or any other player's view.
 	RemovedByOrganizer bool `json:"removedByOrganizer,omitempty"`
+	// Only ever set on the player's own "me" view: "roulette" when Russian
+	// roulette eliminated them.
+	EliminatedBy string `json:"eliminatedBy,omitempty"`
+	// Only ever set on the player's own "me" view: their shot in the roulette show.
+	Roulette *MyRouletteView `json:"roulette,omitempty"`
 	// Only ever set on the victim's own "me" view after a confirmed elimination.
 	Elimination *EliminationReceipt `json:"elimination,omitempty"`
 }
@@ -91,6 +96,8 @@ type GameView struct {
 
 	// Round is the running round, null when there is none. Every role sees it.
 	Round *RoundView `json:"round"`
+	// HuntPaused: a Russian roulette show is running, reports wait. Every role.
+	HuntPaused bool `json:"huntPaused,omitempty"`
 
 	// Organizer only.
 	Blackout *BlackoutView `json:"blackout,omitempty"`

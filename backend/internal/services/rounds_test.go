@@ -55,7 +55,7 @@ func (e *roundEnv) game() *models.Game {
 
 func (e *roundEnv) setRounds(minutes *int, targets, missions bool) {
 	e.t.Helper()
-	if err := e.s.SetRounds(context.Background(), e.owner, minutes, targets, missions); err != nil {
+	if err := e.s.SetRounds(context.Background(), e.owner, minutes, targets, missions, false); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -80,16 +80,16 @@ func TestRoundSettingsValidationAndRoles(t *testing.T) {
 	s, repo, admission, owner, players := setup(t)
 	ctx := context.Background()
 	for _, bad := range []int{0, -1, services.MaxRoundMinutes + 1} {
-		if err := s.SetRounds(ctx, owner, intp(bad), false, false); !errors.Is(err, services.ErrInvalid) {
+		if err := s.SetRounds(ctx, owner, intp(bad), false, false, false); !errors.Is(err, services.ErrInvalid) {
 			t.Fatalf("%d accepted: %v", bad, err)
 		}
 	}
 	joined, _ := s.Login(ctx, admission.Game.InvitationCode, players[0].Code, "player")
 	pa, _, _ := s.Authorize(ctx, joined.Token)
-	if err := s.SetRounds(ctx, pa, intp(5), false, false); !errors.Is(err, services.ErrForbidden) {
+	if err := s.SetRounds(ctx, pa, intp(5), false, false, false); !errors.Is(err, services.ErrForbidden) {
 		t.Fatalf("player set rounds: %v", err)
 	}
-	if err := s.SetRounds(ctx, owner, intp(services.MaxRoundMinutes), true, false); err != nil {
+	if err := s.SetRounds(ctx, owner, intp(services.MaxRoundMinutes), true, false, false); err != nil {
 		t.Fatal(err)
 	}
 	g, _ := repo.Get(ctx, owner.GameID)
@@ -103,13 +103,13 @@ func TestRoundSettingsValidationAndRoles(t *testing.T) {
 	if player.Rounds != nil || organizer.Round != nil || player.Round != nil {
 		t.Fatal("a lobby game has no running round, and players never see the settings")
 	}
-	if err := s.SetRounds(ctx, owner, nil, false, false); err != nil {
+	if err := s.SetRounds(ctx, owner, nil, false, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Transition(ctx, owner, "end"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRounds(ctx, owner, intp(5), false, false); !errors.Is(err, services.ErrGameEnded) {
+	if err := s.SetRounds(ctx, owner, intp(5), false, false, false); !errors.Is(err, services.ErrGameEnded) {
 		t.Fatalf("set after the game ended: %v", err)
 	}
 }
@@ -123,7 +123,7 @@ func TestRoundsStartWithTheGameAndRepeatOnTheirOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	joinPlayers(t, s, admission, players)
-	if err := s.SetRounds(ctx, owner, intp(20), true, true); err != nil {
+	if err := s.SetRounds(ctx, owner, intp(20), true, true, false); err != nil {
 		t.Fatal(err)
 	}
 	repo.PhotographJoined(owner.GameID)

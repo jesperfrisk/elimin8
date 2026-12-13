@@ -43,7 +43,7 @@ func startRound(g *models.Game, now time.Time) {
 	r := g.Rounds
 	end := now.Add(roundLength(r))
 	r.Number++
-	r.EndsAt = &end
+	r.StartedAt, r.EndsAt = &now, &end
 }
 
 // startRounds is called from the start path: round 1 begins with the game.
@@ -55,10 +55,11 @@ func startRounds(g *models.Game, now time.Time) {
 
 // SetRounds saves the round settings (minutes == nil turns rounds off).
 // Organizer only, in the lobby or during the game. A new length applies from
-// the next round and the reshuffle choices are read when the running round
-// ends; turning rounds on during the game starts a round now and turning them
+// the next round and the reshuffle and roulette choices are read when the
+// running round ends (switching roulette off during a show applies from the
+// next round); turning rounds on during the game starts a round now and turning them
 // off stops the clock.
-func (s *GameService) SetRounds(ctx context.Context, a models.Access, minutes *int, reshuffleTargets, reshuffleMissions bool) error {
+func (s *GameService) SetRounds(ctx context.Context, a models.Access, minutes *int, reshuffleTargets, reshuffleMissions, roulette bool) error {
 	if a.PlayerID != "" {
 		return ErrForbidden
 	}
@@ -69,16 +70,17 @@ func (s *GameService) SetRounds(ctx context.Context, a models.Access, minutes *i
 		if g.Status == "ended" {
 			return ErrGameEnded
 		}
-		next := models.Rounds{Minutes: minutes, ReshuffleTargets: reshuffleTargets, ReshuffleMissions: reshuffleMissions}
+		next := models.Rounds{Minutes: minutes, ReshuffleTargets: reshuffleTargets, ReshuffleMissions: reshuffleMissions, Roulette: roulette}
 		wasRunning := roundsRunning(g)
 		if g.Rounds != nil {
 			next.Number = g.Rounds.Number
 			if minutes != nil {
-				next.EndsAt = g.Rounds.EndsAt
+				next.EndsAt, next.StartedAt = g.Rounds.EndsAt, g.Rounds.StartedAt
 			}
 		}
 		g.Rounds = &next
-		if minutes != nil && g.Status == "active" && !wasRunning {
+		// During a roulette show the next round starts when the show is over.
+		if minutes != nil && g.Status == "active" && !wasRunning && !showRunning(g) {
 			startRound(g, s.now())
 		}
 		return nil
@@ -86,15 +88,10 @@ func (s *GameService) SetRounds(ctx context.Context, a models.Access, minutes *i
 	return err
 }
 
-// OnRoundEnd is the hook for Russian roulette (#177). It runs inside the
-// round-end write, after the unanswered elimination reports are cancelled and
-// before anything is reshuffled. If it ends the game the round end stops there.
-func (s *GameService) OnRoundEnd(g *models.Game, now time.Time) {}
-
-// endRound applies one round end to g and starts the next round. Callers
-// persist it with a revision-checked save, so a round ends exactly once, however
-// many requests and sweeps notice it at the same moment. If the server was down
-// for several rounds, one round end is applied and a fresh round starts now.
+// endRound applies one round end to g. Callers persist it with a
+// revision-checked save, so a round ends exactly once, however many requests
+// and sweeps notice it at the same moment. With roulette on, the show starts
+// and the rest of the round end waits for it (see advanceRoulette).
 func (s *GameService) endRound(g *models.Game, now time.Time) bool {
 	if !roundDue(g, now) {
 		return false
@@ -102,10 +99,18 @@ func (s *GameService) endRound(g *models.Game, now time.Time) bool {
 	r := g.Rounds
 	due := *r.EndsAt
 	cancelPendingEliminations(g, due)
-	s.OnRoundEnd(g, now)
-	if g.Status != "active" {
+	if r.Roulette && startRoulette(g, due) {
 		return true
 	}
+	s.finishRound(g, due, now)
+	return true
+}
+
+// finishRound applies the reshuffles and starts the next round, following on
+// from at (the deadline, or the end of the roulette show) unless the server was
+// away so long that it would already be over: then it starts now.
+func (s *GameService) finishRound(g *models.Game, at, now time.Time) {
+	r := g.Rounds
 	changed := false
 	if r.ReshuffleTargets && reshuffleTargets(g) {
 		changed = true
@@ -120,15 +125,17 @@ func (s *GameService) endRound(g *models.Game, now time.Time) bool {
 			}
 		}
 	}
-	// The next round follows on from this one's deadline, unless the server was
-	// away so long that it would already be over.
-	next := due.Add(roundLength(r))
-	if !next.After(now) {
-		next = now.Add(roundLength(r))
+	if r.Minutes == nil { // rounds were turned off during the roulette show
+		r.EndsAt = nil
+		return
 	}
+	start := at
+	if !start.Add(roundLength(r)).After(now) {
+		start = now
+	}
+	end := start.Add(roundLength(r))
 	r.Number++
-	r.EndsAt = &next
-	return true
+	r.StartedAt, r.EndsAt = &start, &end
 }
 
 // cancelPendingEliminations cancels every unanswered elimination report, also
@@ -200,6 +207,7 @@ func roundsView(g *models.Game) *models.RoundsView {
 	if g.Rounds != nil {
 		v.Minutes = g.Rounds.Minutes
 		v.ReshuffleTargets, v.ReshuffleMissions = g.Rounds.ReshuffleTargets, g.Rounds.ReshuffleMissions
+		v.Roulette = g.Rounds.Roulette
 	}
 	return v
 }

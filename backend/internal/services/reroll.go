@@ -64,6 +64,9 @@ func (s *GameService) RerollPlayer(ctx context.Context, a models.Access, playerI
 		if g.Status != "active" {
 			return ErrRerollUnavailable
 		}
+		if showRunning(g) {
+			return ErrHuntPaused
+		}
 		known := false
 		for i := range g.Players {
 			known = known || g.Players[i].ID == playerID
@@ -305,6 +308,9 @@ func (s *GameService) RerollAll(ctx context.Context, a models.Access) error {
 	_, err := s.mutate(ctx, a.GameID, func(g *models.Game) error {
 		if g.Status != "active" {
 			return ErrRerollUnavailable
+		}
+		if showRunning(g) {
+			return ErrHuntPaused
 		}
 		var living []int
 		for i := range g.Players {
